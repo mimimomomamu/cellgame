@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cell Incremental</title>
+<title>Cell Colony</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
 *{margin:0;padding:0;box-sizing:border-box}
 body{width:100vw;height:100vh;overflow:hidden;background:#000;font-family:'Press Start 2P',monospace}
 #money{position:fixed;left:20px;top:20px;z-index:1000;color:#fff;font-size:15px;text-shadow:2px 2px #555}
 #shop{position:fixed;left:20px;bottom:20px;z-index:1000;display:flex;flex-direction:column;gap:10px}
-#cellShopGrid{display:grid;grid-template-columns:repeat(2, minmax(120px,175px));gap:8px}
+#cellShopGrid{display:grid;grid-template-columns:repeat(3,minmax(120px,175px));gap:8px}
 #cellShopGrid .shop-item,#bacteriaShop .shop-item{width:100%;min-width:0}
 #buyCell{grid-column:1;grid-row:1}
 #buyBlueCell{grid-column:1;grid-row:2}
@@ -39,7 +39,7 @@ body{width:100vw;height:100vh;overflow:hidden;background:#000;font-family:'Press
 #buyMuscleCell:hover:not(.disabled){background:#49371d}
 #buyChloroplast{border-color:#64a85c}#buyChloroplast:hover:not(.disabled){background:#203d22}
 #buyWallCell{border-color:#a6a6a6}#buyWallCell:hover:not(.disabled){background:#3b3b3b}
-#buyAmoeba{grid-column:2;border-color:#72c99b}#buyAmoeba:hover:not(.disabled){background:#1e4634}
+#buyAmoeba{grid-column:3;grid-row:1;border-color:#72c99b}#buyAmoeba:hover:not(.disabled){background:#1e4634}
 .cell.amoeba{z-index:20}
 .amoeba-progress{position:absolute;z-index:22;width:92px;height:9px;border:1px solid #b9f4d0;background:#17251d;transform:translate(-50%,-50%);pointer-events:none;overflow:hidden}
 .amoeba-progress-fill{height:100%;width:0%;background:#61e69a;transition:width .12s linear}
@@ -87,7 +87,8 @@ body{width:100vw;height:100vh;overflow:hidden;background:#000;font-family:'Press
 .death-particle.green{background:#27d943}
 @media(max-width:600px){
  .shop-item{width:auto;padding:10px}
- #cellShopGrid,#bacteriaShop{grid-template-columns:repeat(2,minmax(105px,145px))}
+ #cellShopGrid{grid-template-columns:repeat(3,minmax(92px,125px))}
+ #bacteriaShop{grid-template-columns:repeat(2,minmax(105px,145px))}
  #bacteriaPanel{left:10px;bottom:165px}
  #bacteriaPanel .shop-item{padding:8px 5px}
  #bacteriaCount{font-size:7px}
@@ -319,10 +320,10 @@ function updateTooltip(s){
   const remaining=Math.max(0,s.reproductionTime-s.age);
   tipTime.textContent=s.type==="amoeba"?(s.feedTimer===null?"FEED: "+s.feedXP+"/50":"SPLITS IN: "+Math.ceil(s.feedTimer)+"s"):s.generation>=2?"DIES: "+remaining.toFixed(1)+"s":"SPLIT: "+remaining.toFixed(1)+"s";
   tipHealth.textContent="HEALTH: "+Math.max(0,s.health).toFixed(1)+"/"+s.maxHealth;
-  tipExtra.textContent=s.type==="amoeba"?"FEEDING PROGRESS: "+s.feedXP+"/50":s.type==="muscle"?"SPLIT REWARD: $5-$15":s.type==="chloroplast"?"PASSIVE INCOME: $1-$5":"";
+  tipExtra.textContent=s.type==="amoeba"?"":s.type==="muscle"?"SPLIT REWARD: $5-$15":s.type==="chloroplast"?"PASSIVE INCOME: $1-$5":"";
   tipStatus.className="tooltip-status"+(s.type==="blue"?" blue":s.type==="giant"?" giant":"");
   if(s.canPop){
-    tipStatus.textContent=s.type==="blue"?"POPPABLE +$2-$12":s.type==="giant"?"POPPABLE +$10-$40":s.type==="muscle"?"POPPABLE +$5-$45":s.type==="chloroplast"?"POPPABLE +$10":"POPPABLE +$2-$5";
+    tipStatus.textContent=s.type==="blue"?"POPPABLE +$2-$12":s.type==="giant"?"POPPABLE +$10-$40":s.type==="muscle"?"POPPABLE +$5-$45":s.type==="chloroplast"?"POPPABLE +$10":s.type==="amoeba"?"POPPABLE +$10-$40":"POPPABLE +$2-$5";
   }else if(s.infected)tipStatus.textContent="INFECTED";
   else tipStatus.textContent="";
 }
@@ -391,7 +392,7 @@ function createCell(x,y,size=1,generation=0,type="red",purchaseCost=null){
     amplitude:isGiant?random(.025,.055):random(.09,.16),
     scaleX:1,scaleY:1,age:0,baseReproductionTime:baseTime,
     reproductionTime:isMuscle?Math.max(4,baseTime-speedUpgradeLevel):effectiveSplitTime(baseTime),stage:"alive",stageTime:0,
-    hoverScale:1,hovered:false,canPop:generation===1&&type!=="amoeba"&&type!=="wall",
+    hoverScale:1,hovered:false,canPop:generation===1&&type!=="wall",
     feedXP:0,feedTimer:null,feedCounts:{virus:0,bacteria:0,t1:0,t2:0,t3:0},feedTarget:null,feedRetarget:0,swallowTimer:0,feedBar:null,feedBarFill:null,feedBarLabel:null,
     maxHealth,health:maxHealth,infected:false,virusGroup:null,bacilli:new Set(),cocciMoneyBonus:0,cocciSpeedBonus:0,passiveTimer:isChloroplast?random(2,20):0,wallGroup:null,
     movementFactor:isGiant?.35:isBlue?1.12:1
@@ -512,7 +513,7 @@ function updateMuscleGrouping(dt,now){
   });
 }
 
-function updateWallGrouping(){
+function updateWallGrouping(dt=.05){
   const walls=cells.filter(c=>c.type==="wall"&&c.stage==="alive");
   for(const group of wallGroups){
     const members=walls.filter(c=>c.wallGroup===group);
@@ -520,10 +521,14 @@ function updateWallGrouping(){
     const size=members[0].visualSize,spacing=size*.82;
     members.forEach((c,i)=>{
       const along=(i-(members.length-1)/2)*spacing;
-      if(group.edge==="left"){c.x=-size*.48;c.y=clamp(group.center+along,30,innerHeight-30)}
-      else if(group.edge==="right"){c.x=innerWidth+size*.48;c.y=clamp(group.center+along,30,innerHeight-30)}
-      else if(group.edge==="top"){c.x=clamp(group.center+along,30,innerWidth-30);c.y=-size*.48}
-      else{c.x=clamp(group.center+along,30,innerWidth-30);c.y=innerHeight+size*.48}
+      // Wall cells settle just inside the play area rather than hanging off-screen.
+      let tx,ty;
+      if(group.edge==="left"){tx=size*.48+8;ty=clamp(group.center+along,size*.48,innerHeight-size*.48)}
+      else if(group.edge==="right"){tx=innerWidth-size*.48-8;ty=clamp(group.center+along,size*.48,innerHeight-size*.48)}
+      else if(group.edge==="top"){tx=clamp(group.center+along,size*.48,innerWidth-size*.48);ty=size*.48+8}
+      else{tx=clamp(group.center+along,size*.48,innerWidth-size*.48);ty=innerHeight-size*.48-8}
+      const dx=tx-c.x,dy=ty-c.y,d=Math.hypot(dx,dy),step=Math.min(d,Math.max(1,150*dt));
+      if(d>0){c.x+=dx/d*step;c.y+=dy/d*step;}
       c.element.style.left=c.x+"px";c.element.style.top=c.y+"px";
     });
   }
@@ -1014,11 +1019,18 @@ function updateAmoebas(dt){
         const x=a.x,y=a.y;createParticles(x,y,"death",40,"green");addMoney(randomInt(250,1000));
         a.stage="dead";a.element.remove();
         for(let i=0;i<2;i++){
-          const child=createCell(x+(i?1:-1)*a.visualSize*.28,y,Math.max(.58,a.size*.67),0,"amoeba",AMOEBA_PRICE);
+          const child=createCell(x+(i?1:-1)*a.visualSize*.28,y,Math.max(.58,a.size*.67),1,"amoeba",AMOEBA_PRICE);
           child.feedXP=0;child.feedTimer=null;chooseDestination(child);
         }
         continue;
       }
+    }else if(a.feedTimer!==null){
+      // Keep wandering while the post-feeding split countdown runs.
+      if(!a.amoebaDrift||Math.hypot(a.amoebaDrift.x-a.x,a.amoebaDrift.y-a.y)<14){
+        a.amoebaDrift={x:clamp(a.x+random(-150,150),a.visualSize/2,innerWidth-a.visualSize/2),y:clamp(a.y+random(-120,120),a.visualSize/2,innerHeight-a.visualSize/2)};
+      }
+      const dx=a.amoebaDrift.x-a.x,dy=a.amoebaDrift.y-a.y,d=Math.hypot(dx,dy)||1,step=Math.min(d,22*dt);
+      a.x+=dx/d*step;a.y+=dy/d*step;
     }else if(a.feedXP<50){
       a.feedRetarget-=dt;
       if(!a.feedTarget||a.feedTarget.alive===false||a.feedTarget.stage==="dead"||a.feedRetarget<=0){
@@ -1116,7 +1128,7 @@ function animate(now){
   }
   updateBlueGrouping(dt);
   updateMuscleGrouping(dt,now);
-  updateWallGrouping();
+  updateWallGrouping(dt);
   // Render again after flock steering so the visible sprite always matches its state.
   for(const s of cells){
     if(s.stage!=="dead"){
