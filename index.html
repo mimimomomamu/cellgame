@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cell Incremental</title>
+<title>Cell Colony</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
 *{margin:0;padding:0;box-sizing:border-box}
@@ -129,7 +129,7 @@ const cells=[],particles=[],viruses=[],virusGroups=[],bacteria=[];
 let money=10,blueUnlocked=false,giantUnlocked=false,cocciUnlocked=false,bacilliUnlocked=false;
 let moneyUpgradeLevel=0,speedUpgradeLevel=0,moneyBoostValue=1,moneyBoostTotal=0;
 let bacteriaSlots=5,bacteriaSlotUpgradeCost=120,cocciPurchases=0,bacilliPurchases=0;
-let hoveredCell=null;
+let hoveredCell=null,hoveredBacterium=null;
 let virusSpawnTimer=0;
 const RED_PRICE=5,BLUE_PRICE=15,GIANT_PRICE=30;
 const random=(a,b)=>a+Math.random()*(b-a);
@@ -407,22 +407,21 @@ function makeBacterium(type,x,y,group=null){
   const b={type,element:el,x,y,startX:x,startY:y,targetX:x,targetY:y,elapsed:0,
     duration:type==="cocci"?random(7,11):random(5,9),wait:random(0,1),
     angle:random(0,Math.PI*2),phase:random(0,6),rotation:type==="bacilli"?90:random(0,360),
-    group,health: type==="bacilli"?12:8,maxHealth:type==="bacilli"?12:8,
-    targetCell:null,chooseTimer:type==="cocci"?10:0,pulse:0,alive:true};
+    group,health:(type==="bacilli"?12:8)*1.2,maxHealth:(type==="bacilli"?12:8)*1.2,
+    targetCell:null,chooseTimer:type==="cocci"?10:0,pulse:0,alive:true,purchaseCost:group?.purchaseCost??(type==="cocci"?cocciCost():bacilliCost()),attackTimer:0,idleElapsed:0,idleDuration:random(3,6),idleTargetX:x+random(-100,100),idleTargetY:y+random(-100,100)};
   const size=type==="cocci"?31:43;
   el.style.width=size+"px";el.style.height=size+"px";
   el.style.left=x+"px";el.style.top=y+"px";
   document.body.appendChild(el);
-  el.addEventListener("mouseenter",()=>showBacteriumTooltip(b));
-  el.addEventListener("mouseleave",()=>hideTooltip(b));
-  el.addEventListener("click",()=>{if(!b.alive)return;b.health-=4;if(b.health<=0)killBacterium(b)});
+  el.addEventListener("mouseenter",()=>{hoveredBacterium=b;showBacteriumTooltip(b)});
+  el.addEventListener("mouseleave",()=>{if(hoveredBacterium===b)hoveredBacterium=null;hideTooltip(b)});
   bacteria.push(b);return b;
 }
 function showBacteriumTooltip(b){
   tooltipCell=b;tipTitle.textContent=b.type==="cocci"?"COCCUS":"BACILLUS";
   tipTier.textContent="BACTERIA";tipTime.textContent=b.type==="cocci"?"BUFF CYCLE: "+Math.max(0,b.chooseTimer).toFixed(1)+"s":"GUARDING: "+(b.targetCell?"ASSIGNED CELL":"SEARCHING");
   tipHealth.textContent="HEALTH: "+Math.max(0,b.health).toFixed(1)+"/"+b.maxHealth;
-  tipExtra.textContent=b.type==="cocci"?"BUFF: +$1, FASTER SPLIT":"PROTECTS ONE CELL";
+  tipExtra.textContent="PRESS S: SELL FOR $"+Math.round(b.purchaseCost*.5)+" | STATS +20%";
   tipStatus.className="tooltip-status";tipStatus.textContent="";
   tooltip.style.display="block";positionTooltip(lastPointer.x,lastPointer.y);
 }
@@ -439,11 +438,11 @@ function chooseBacillusTarget(b){
   assignBacillus(b,choices[randomInt(0,choices.length-1)]);
 }
 function chooseCocciBuff(b){
-  const choices=livingCells();if(!choices.length)return;
-  const c=choices[randomInt(0,choices.length-1)];
-  c.cocciMoneyBonus=(c.cocciMoneyBonus||0)+1;
-  c.cocciSpeedBonus=(c.cocciSpeedBonus||0)+2;
-  c.reproductionTime=Math.max(c.age+3,c.reproductionTime-2);
+  const choices=livingCells();if(!choices.length){b.group.targetCell=null;return;}
+  const c=choices[randomInt(0,choices.length-1)];b.group.targetCell=c;
+  c.cocciMoneyBonus=(c.cocciMoneyBonus||0)+1.2;
+  c.cocciSpeedBonus=(c.cocciSpeedBonus||0)+2.4;
+  c.reproductionTime=Math.max(c.age+3,c.reproductionTime-2.4);
   createParticles(c.x,c.y,"spawn",8,"green");
 }
 function moveBacterium(b,tx,ty,dt,speed){
@@ -453,63 +452,86 @@ function moveBacterium(b,tx,ty,dt,speed){
 }
 function updateBacteria(dt,now){
   for(const b of bacteria){if(!b.alive)continue;
-    b.phase+=dt;b.pulse=1+Math.sin(b.phase*3.1)*.09;
+    b.phase+=dt;b.pulse=1+Math.sin(b.phase*3.72)*.108;
     if(b.type==="cocci"){
       const leader=b.group.find(q=>q.alive);
       if(b===leader){
         b.group.chooseTimer-=dt;
         if(b.group.chooseTimer<=0){b.group.chooseTimer=10;chooseCocciBuff(b)}
-      }
-      b.chooseTimer=b.group.chooseTimer;
-      // The three cocci share one slowly moving center and orbit it closely.
-      const members=b.group.filter(q=>q.alive),idx=members.indexOf(b),angle=now*.00018+idx*2.094;
-      if(b===leader){
-        if(b.wait>0)b.wait-=dt;else{
-          b.elapsed+=dt;if(b.elapsed>=b.duration){b.startX=b.x;b.startY=b.y;b.targetX=random(80,Math.max(80,innerWidth-80));b.targetY=random(80,Math.max(80,innerHeight-80));b.elapsed=0;b.duration=random(7,11)}
-          const t=smoothstep(b.elapsed/b.duration);b.group.centerX=b.startX+(b.targetX-b.startX)*t;b.group.centerY=b.startY+(b.targetY-b.startY)*t;
+        const target=b.group.targetCell;
+        if(target&&target.stage==="alive"){
+          const dx=target.x-b.group.centerX,dy=target.y-b.group.centerY,d=Math.hypot(dx,dy)||1;
+          const step=Math.min(d, b.group.moveSpeed*dt);
+          b.group.centerX+=dx/d*step;b.group.centerY+=dy/d*step;
+        }else{
+          b.group.targetCell=null;
+          b.elapsed+=dt;
+          if(b.elapsed>=b.duration){b.elapsed=0;b.duration=random(4,7);b.group.centerX=clamp(b.group.centerX+random(-150,150),60,innerWidth-60);b.group.centerY=clamp(b.group.centerY+random(-110,110),60,innerHeight-60)}
         }
       }
+      b.chooseTimer=b.group.chooseTimer;
+      // Cocci move as a close cluster toward their selected cell, with gentle offsets.
+      const members=b.group.filter(q=>q.alive),idx=members.indexOf(b),angle=now*.00018+idx*2.094;
       const gx=b.group.centerX??leader.x,gy=b.group.centerY??leader.y;
-      moveBacterium(b,gx+Math.cos(angle)*20,gy+Math.sin(angle)*20,dt,32);
+      moveBacterium(b,gx+Math.cos(angle)*20,gy+Math.sin(angle)*20,dt,32*1.2);
       b.element.style.transform=`translate(-50%,-50%) rotate(${Math.sin(b.phase)*8}deg) scale(${b.pulse})`;
     }else{
       if(!b.targetCell||b.targetCell.stage!=="alive")chooseBacillusTarget(b);
-      const c=b.targetCell;
-      let dx=0,dy=0;
-      if(c){const angle=b.angle,dist=Math.max(28,c.visualSize*.42),tx=c.x+Math.cos(angle)*dist,ty=c.y+Math.sin(angle)*dist;
-        dx=tx-b.x;dy=ty-b.y;moveBacterium(b,tx,ty,dt,65);
-      }else{const tx=b.x+Math.sin(b.phase)*2,ty=b.y+Math.cos(b.phase)*2;dx=tx-b.x;dy=ty-b.y;moveBacterium(b,tx,ty,dt,10)}
-      // The sprite's default 90-degree orientation points right; add travel angle to it.
+      const c=b.targetCell;let tx,ty,speed=65*1.2;
+      if(c){
+        const nearbyViruses=viruses.filter(v=>v.alive&&Math.hypot(v.x-c.x,v.y-c.y)<c.visualSize*.65+95);
+        if(nearbyViruses.length){
+          const v=nearbyViruses.sort((a,z)=>Math.hypot(a.x-b.x,a.y-b.y)-Math.hypot(z.x-b.x,z.y-b.y))[0];
+          tx=v.x;ty=v.y;speed=95*1.2;
+          b.attackTimer+=dt;
+          if(b.attackTimer>=.46){b.attackTimer=0;v.hp-=1.2;if(v.hovered)showVirusTooltip(v);if(v.hp<=0)destroyVirus(v)}
+        }else{
+          const dist=Math.max(28,c.visualSize*.42);tx=c.x+Math.cos(b.angle)*dist;ty=c.y+Math.sin(b.angle)*dist;
+          b.attackTimer=0;
+        }
+      }else{
+        // Wander between changing destinations when no cell is available.
+        b.idleElapsed+=dt;
+        if(Math.hypot(b.idleTargetX-b.x,b.idleTargetY-b.y)<12||b.idleElapsed>b.idleDuration){
+          b.idleElapsed=0;b.idleDuration=random(3,6);
+          b.idleTargetX=clamp(b.x+random(-170,170),35,innerWidth-35);
+          b.idleTargetY=clamp(b.y+random(-130,130),35,innerHeight-35);
+        }
+        tx=b.idleTargetX;ty=b.idleTargetY;speed=35*1.2;
+      }
+      const dx=tx-b.x,dy=ty-b.y;
+      moveBacterium(b,tx,ty,dt,speed);
+      // Bacillus artwork's long axis is reversed from the previous angle calculation.
       const travelAngle=Math.atan2(dy,dx)*180/Math.PI;
-      b.element.style.transform=`translate(-50%,-50%) rotate(${90+travelAngle}deg) scale(${b.pulse},${b.pulse})`;
+      b.element.style.transform=`translate(-50%,-50%) rotate(${90-travelAngle}deg) scale(${b.pulse},${b.pulse})`;
     }
   }
   for(let i=bacteria.length-1;i>=0;i--)if(!bacteria[i].alive)bacteria.splice(i,1);
 }
 function purchaseCocci(){
-  if(!cocciUnlocked||money<cocciCost()||countBacteriaSlots()>=bacteriaSlots)return;const cost=cocciCost();money-=cost;cocciPurchases++;updateMoney();const center=randomPosition(),group=[];group.chooseTimer=10;group.centerX=center.x;group.centerY=center.y;
+  if(!cocciUnlocked||money<cocciCost()||countBacteriaSlots()>=bacteriaSlots)return;const cost=cocciCost();money-=cost;cocciPurchases++;updateMoney();const center=randomPosition(),group=[];group.purchaseCost=cost;group.chooseTimer=10;group.centerX=center.x;group.centerY=center.y;group.targetCell=null;group.moveSpeed=38*1.2;
   for(let i=0;i<3;i++){const a=i*2.094,p={x:center.x+Math.cos(a)*15,y:center.y+Math.sin(a)*15};const b=makeBacterium("cocci",p.x,p.y,group);group.push(b);createParticles(b.x,b.y,"spawn",8,"green")}
 }
 function purchaseBacilli(){
-  if(!bacilliUnlocked||money<bacilliCost()||countBacteriaSlots()>=bacteriaSlots)return;const cost=bacilliCost();money-=cost;bacilliPurchases++;updateMoney();const p=randomPosition(),b=makeBacterium("bacilli",p.x,p.y);chooseBacillusTarget(b);createParticles(b.x,b.y,"spawn",12,"green");
+  if(!bacilliUnlocked||money<bacilliCost()||countBacteriaSlots()>=bacteriaSlots)return;const cost=bacilliCost();money-=cost;bacilliPurchases++;updateMoney();const p=randomPosition(),b=makeBacterium("bacilli",p.x,p.y,{purchaseCost:cost});chooseBacillusTarget(b);createParticles(b.x,b.y,"spawn",12,"green");
 }
 $("buyCocci").addEventListener("click",purchaseCocci);
 $("buyBacilli").addEventListener("click",purchaseBacilli);
 
-// Press S while the pointer is over a living cell to sell it for half its purchase price.
-function sellCell(s){
-  if(!s||s.stage!=="alive")return;
-  const refund=Math.round((s.purchaseCost||RED_PRICE)*0.5);
-  if(s.bacilli){for(const b of [...s.bacilli]){s.bacilli.delete(b);b.targetCell=null;chooseBacillusTarget(b)}}
-  for(const g of virusGroups){if(g.target===s){g.target=null;g.state="waiting";g.attackTimer=0}}
-  createParticles(s.x,s.y,"death",18,s.type==="giant"?"red":s.type);
-  s.stage="dead";s.element.remove();if(hoveredCell===s)hoveredCell=null;hideTooltip(s);
-  addMoney(refund);
+// Bacteria can be sold with S while hovered. Cells themselves are not sellable.
+function sellBacterium(b){
+  if(!b||!b.alive)return;
+  const refund=Math.round(b.purchaseCost*.5);
+  if(b.type==="cocci"){
+    const group=b.group;
+    for(const member of [...group]){if(member.alive){member.alive=false;member.element.remove();createParticles(member.x,member.y,"death",10,"green");}}
+  }else killBacterium(b);
+  if(hoveredBacterium===b)hoveredBacterium=null;hideTooltip(b);addMoney(refund);
 }
 document.addEventListener("keydown",e=>{
   if(e.key.toLowerCase()==="s"&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
     const tag=document.activeElement?.tagName;
-    if(tag!=="INPUT"&&tag!=="TEXTAREA")sellCell(hoveredCell);
+    if(tag!=="INPUT"&&tag!=="TEXTAREA")sellBacterium(hoveredBacterium);
   }
 });
 
