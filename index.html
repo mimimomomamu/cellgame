@@ -12,6 +12,9 @@ body{width:100vw;height:100vh;overflow:hidden;background:#000;font-family:'Press
 #shop{position:fixed;left:20px;bottom:20px;z-index:1000;display:flex;flex-direction:column;gap:10px}
 #cellShopGrid{display:grid;grid-template-columns:repeat(2, minmax(120px,175px));gap:8px}
 #cellShopGrid .shop-item,#bacteriaShop .shop-item{width:100%;min-width:0}
+#buyCell{grid-column:1;grid-row:1}
+#buyBlueCell{grid-column:1;grid-row:2}
+#buyGiantCell{grid-column:2;grid-row:2}
 #bacteriaShop{display:grid;grid-template-columns:repeat(2,minmax(120px,175px));gap:8px}
 #bacteriaPanel{position:fixed;left:calc(50% - 120px);bottom:20px;z-index:1000;display:flex;flex-direction:column;gap:8px}
 #bacteriaCount{font-size:8px;color:#aaa;line-height:1.8}
@@ -51,6 +54,8 @@ body{width:100vw;height:100vh;overflow:hidden;background:#000;font-family:'Press
 .cell.normal{z-index:3}
 .virus{position:absolute;width:43px;height:43px;object-fit:contain;transform:translate(-50%,-50%);cursor:pointer;user-select:none;-webkit-user-drag:none;z-index:8;will-change:left,top}
 .virus.hit{filter:brightness(2)}
+.virus.mimi{z-index:9}
+#virusTooltip{position:fixed;z-index:2100;display:none;pointer-events:none;padding:10px 12px;background:#292929;border:2px solid #555;color:#fff;font-size:8px;line-height:2;box-shadow:3px 3px 0 #111}
 .particle{position:absolute;pointer-events:none;will-change:transform,opacity;z-index:12}
 .spawn-particle{background:#e52b36}
 .death-particle{background:#ff1828;border-radius:0}
@@ -136,6 +141,7 @@ const $=id=>document.getElementById(id);
 const moneyDisplay=$("money"),buyButton=$("buyCell"),buyBlueButton=$("buyBlueCell"),buyGiantButton=$("buyGiantCell");
 const tooltip=$("tooltip"),tipTitle=$("tip-title"),tipTier=$("tip-tier"),tipTime=$("tip-time"),tipHealth=$("tip-health"),tipExtra=$("tip-extra"),tipStatus=$("tip-status");
 let tooltipCell=null,lastPointer={x:20,y:20};
+const virusTooltip=document.createElement("div");virusTooltip.id="virusTooltip";document.body.appendChild(virusTooltip);
 
 function moneyUpgradeCost(){return Math.ceil(12*Math.pow(1.7,moneyUpgradeLevel))}
 function speedUpgradeCost(){return 15*Math.pow(2,speedUpgradeLevel)}
@@ -204,6 +210,7 @@ function positionTooltip(x,y){
 document.addEventListener("mousemove",e=>{
   lastPointer={x:e.clientX,y:e.clientY};
   if(tooltipCell)positionTooltip(lastPointer.x,lastPointer.y);
+  if(virusTooltip.style.display==="block")positionVirusTooltip(lastPointer.x,lastPointer.y);
 });
 function showTooltip(s){
   tooltipCell=s;updateTooltip(s);
@@ -228,6 +235,18 @@ function updateTooltip(s){
   }else if(s.infected)tipStatus.textContent="INFECTED";
   else tipStatus.textContent="";
 }
+
+function positionVirusTooltip(x,y){
+  const gap=16,w=virusTooltip.offsetWidth,h=virusTooltip.offsetHeight;
+  let left=x+gap,top=y+gap;if(left+w>innerWidth-8)left=x-w-gap;if(top+h>innerHeight-8)top=y-h-gap;
+  virusTooltip.style.left=clamp(left,4,Math.max(4,innerWidth-w-4))+"px";
+  virusTooltip.style.top=clamp(top,4,Math.max(4,innerHeight-h-4))+"px";
+}
+function showVirusTooltip(v){
+  virusTooltip.innerHTML=`<div>${v.type==="mimi"?"MIMI VIRUS":"VIRUS"}</div><div>HP: ${v.hp}/${v.maxHp}</div>`;
+  virusTooltip.style.display="block";positionVirusTooltip(lastPointer.x,lastPointer.y);
+}
+function hideVirusTooltip(v){if(v.hovered){v.hovered=false;virusTooltip.style.display="none"}}
 
 function randomPosition(){
   const margin=130;
@@ -456,11 +475,13 @@ function updateBacteria(dt,now){
     }else{
       if(!b.targetCell||b.targetCell.stage!=="alive")chooseBacillusTarget(b);
       const c=b.targetCell;
-      if(c){const angle=b.angle,dist=Math.max(28,c.visualSize*.42);
-        moveBacterium(b,c.x+Math.cos(angle)*dist,c.y+Math.sin(angle)*dist,dt,65);
-      }else moveBacterium(b,b.x+Math.sin(b.phase)*2,b.y+Math.cos(b.phase)*2,dt,10);
-      // Bacilli sprite is authored facing right; keep its 90-degree orientation.
-      b.element.style.transform=`translate(-50%,-50%) rotate(90deg) scale(${b.pulse},${b.pulse})`;
+      let dx=0,dy=0;
+      if(c){const angle=b.angle,dist=Math.max(28,c.visualSize*.42),tx=c.x+Math.cos(angle)*dist,ty=c.y+Math.sin(angle)*dist;
+        dx=tx-b.x;dy=ty-b.y;moveBacterium(b,tx,ty,dt,65);
+      }else{const tx=b.x+Math.sin(b.phase)*2,ty=b.y+Math.cos(b.phase)*2;dx=tx-b.x;dy=ty-b.y;moveBacterium(b,tx,ty,dt,10)}
+      // The sprite's default 90-degree orientation points right; add travel angle to it.
+      const travelAngle=Math.atan2(dy,dx)*180/Math.PI;
+      b.element.style.transform=`translate(-50%,-50%) rotate(${90+travelAngle}deg) scale(${b.pulse},${b.pulse})`;
     }
   }
   for(let i=bacteria.length-1;i>=0;i--)if(!bacteria[i].alive)bacteria.splice(i,1);
@@ -530,29 +551,39 @@ function spawnVirusGroup(){
   const spacing=58;
   for(let i=0;i<amount;i++){
     const angle=2*Math.PI*i/amount;
-    const v=createVirus(cx+Math.cos(angle)*spacing,cy+Math.sin(angle)*spacing,group);
-    group.viruses.push(v);
-    // Green particles originate at each virus's actual spawn point.
-    createParticles(v.x,v.y,"spawn",9,"green");
+    const v=createVirus(cx+Math.cos(angle)*spacing,cy+Math.sin(angle)*spacing,group,"normal");
+    group.viruses.push(v);createParticles(v.x,v.y,"spawn",9,"green");
   }
 }
-function createVirus(x,y,group){
-  const el=document.createElement("img");
-  el.className="virus";el.src="virus.png";el.draggable=false;
-  el.style.left=x+"px";el.style.top=y+"px";
-  document.body.appendChild(el);
-  const v={element:el,x,y,group,hits:0,alive:true,speed:random(145,185),phase:random(0,Math.PI*2),idleX:x,idleY:y};
+function spawnMimiVirus(){
+  const edge=randomInt(0,3),pad=90;let x,y;
+  if(edge===0){x=random(pad,Math.max(pad,innerWidth-pad));y=pad}
+  else if(edge===1){x=innerWidth-pad;y=random(pad,Math.max(pad,innerHeight-pad))}
+  else if(edge===2){x=random(pad,Math.max(pad,innerWidth-pad));y=innerHeight-pad}
+  else{x=pad;y=random(pad,Math.max(pad,innerHeight-pad))}
+  const group={viruses:[],target:null,state:"idle",idleTime:random(2,4),attackTimer:0,active:true};
+  virusGroups.push(group);const v=createVirus(x,y,group,"mimi");group.viruses.push(v);
+  createParticles(x,y,"spawn",20,"green");
+}
+function createVirus(x,y,group,type="normal"){
+  const el=document.createElement("img");el.className="virus"+(type==="mimi"?" mimi":"");
+  el.src=type==="mimi"?"mimi virus.png":"virus.png";el.draggable=false;
+  const size=type==="mimi"?86:43;el.style.width=size+"px";el.style.height=size+"px";
+  el.style.left=x+"px";el.style.top=y+"px";document.body.appendChild(el);
+  const maxHp=type==="mimi"?6:2;
+  const v={element:el,x,y,group,type,hp:maxHp,maxHp,hits:0,alive:true,speed:random(145,185)*(type==="mimi"?1.05:1),phase:random(0,Math.PI*2),idleX:x,idleY:y,hovered:false};
+  el.addEventListener("mouseenter",()=>{v.hovered=true;showVirusTooltip(v)});
+  el.addEventListener("mouseleave",()=>hideVirusTooltip(v));
   el.addEventListener("click",e=>{
-    e.stopPropagation();if(!v.alive)return;
-    v.hits++;el.classList.add("hit");
+    e.stopPropagation();if(!v.alive)return;v.hp--;el.classList.add("hit");
     setTimeout(()=>{if(v.alive)el.classList.remove("hit")},130);
-    if(v.hits>=2)destroyVirus(v);
+    if(v.hovered)showVirusTooltip(v);if(v.hp<=0)destroyVirus(v);
   });
   viruses.push(v);return v;
 }
 function destroyVirus(v){
   if(!v.alive)return;
-  v.alive=false;createParticles(v.x,v.y,"death",12,"green");v.element.remove();
+  v.alive=false;if(v.hovered)virusTooltip.style.display="none";createParticles(v.x,v.y,"death",12,"green");v.element.remove();
   const g=v.group;g.viruses=g.viruses.filter(q=>q!==v);
   if(g.viruses.length===0){
     g.active=false;
@@ -560,7 +591,7 @@ function destroyVirus(v){
   }
 }
 function chooseVirusTarget(g){
-  const candidates=cells.filter(s=>s.stage==="alive"&&!s.infected);
+  const candidates=cells.filter(s=>s.stage!=="dead"&&!s.infected);
   if(!candidates.length){g.state="waiting";g.target=null;return}
   const target=candidates[randomInt(0,candidates.length-1)];
   g.target=target;target.infected=true;target.virusGroup=g;
@@ -586,14 +617,18 @@ function updateVirusGroup(g,dt){
     return;
   }
   if(g.state==="waiting"){
-    if(!g.target)chooseVirusTarget(g);
+    // Float around in place while there are no available cells, and retry periodically.
+    for(const v of g.viruses){v.phase+=dt;const tx=v.idleX+Math.sin(v.phase*.8)*18,ty=v.idleY+Math.cos(v.phase*1.05)*14;moveVirus(v,tx,ty,dt,28)}
+    g.idleTime-=dt;if(g.idleTime<=0){g.idleTime=2;chooseVirusTarget(g)}
     return;
   }
   const target=g.target;
-  if(!target||target.stage!=="alive"){
+  if(!target||target.stage==="dead"){
     if(target){target.infected=false;target.virusGroup=null}
-    g.target=null;g.state="waiting";g.attackTimer=0;return;
+    g.target=null;g.state="waiting";g.idleTime=1.5;g.attackTimer=0;return;
   }
+  // Keep pursuing the selected cell while it stops and stretches to split.
+  // Damage pauses during the split animation; the swarm retargets after it disappears.
   // Approach rapidly, then crowd around the cell.
   for(let i=0;i<g.viruses.length;i++){
     const v=g.viruses[i],angle=2*Math.PI*i/g.viruses.length;
@@ -601,17 +636,15 @@ function updateVirusGroup(g,dt){
     moveVirus(v,target.x+Math.cos(angle)*radius,target.y+Math.sin(angle)*radius,dt);
   }
   const allClose=g.viruses.every(v=>Math.hypot(v.x-target.x,v.y-target.y)<target.visualSize*.34+15);
-  if(allClose){
+  if(allClose&&target.stage==="alive"){
     g.attackTimer+=dt;
     while(g.attackTimer>=1&&target.stage==="alive"){
-      g.attackTimer-=1;
+      g.attackTimer-=1;const damage=g.viruses.some(v=>v.type==="mimi")?2:1;
       const guards=target.bacilli?[...target.bacilli].filter(b=>b.alive):[];
       if(guards.length){
-        // Multiple bacilli may guard the same cell; the swarm damages one guard at a time.
-        const guard=guards[randomInt(0,guards.length-1)];guard.health-=1;
-        if(tooltipCell===guard)showBacteriumTooltip(guard);
-        if(guard.health<=0)killBacterium(guard);
-      }else target.health-=1;
+        const guard=guards[randomInt(0,guards.length-1)];guard.health-=damage;
+        if(guard.hovered)showBacteriumTooltip(guard);if(guard.health<=0)killBacterium(guard);
+      }else target.health-=damage;
       if(tooltipCell===target)updateTooltip(target);
       if(target.health<=0)virusKillsCell(g,target);
     }
@@ -624,7 +657,7 @@ function virusKillsCell(g,target){
   hideTooltip(target);target.stage="dead";target.element.remove();
   target.infected=false;target.virusGroup=null;
   // A replacement virus appears at the cell's death position, with particles there.
-  const replacement=createVirus(x,y,g);g.viruses.push(replacement);
+  const replacement=createVirus(x,y,g,"normal");g.viruses.push(replacement);
   createParticles(x,y,"spawn",12,"green");
   g.target=null;g.state="waiting";g.attackTimer=0;
 }
@@ -632,7 +665,9 @@ function updateVirusSpawner(dt){
   virusSpawnTimer+=dt;
   while(virusSpawnTimer>=15){
     virusSpawnTimer-=15;
-    if(Math.random()<.10)spawnVirusGroup();
+    const roll=Math.random();
+    if(roll<.02)spawnMimiVirus();
+    else if(roll<.12)spawnVirusGroup();
   }
 }
 
