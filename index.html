@@ -14,7 +14,7 @@ body{width:100vw;height:100vh;overflow:hidden;background:#000;font-family:'Press
 #cellShopGrid .shop-item,#bacteriaShop .shop-item{width:100%;min-width:0}
 #buyCell{grid-column:1;grid-row:1}
 #buyBlueCell{grid-column:1;grid-row:2}
-#buyGiantCell{grid-column:2;grid-row:2}
+#buyGiantCell{grid-column:2;grid-row:1}
 #bacteriaShop{display:grid;grid-template-columns:repeat(2,minmax(120px,175px));gap:8px}
 #bacteriaPanel{position:fixed;left:calc(50% - 120px);bottom:20px;z-index:1000;display:flex;flex-direction:column;gap:8px}
 #bacteriaCount{font-size:8px;color:#aaa;line-height:1.8}
@@ -35,7 +35,7 @@ body{width:100vw;height:100vh;overflow:hidden;background:#000;font-family:'Press
 #buyBlueCell:hover:not(.disabled){background:#203b5e}
 #buyGiantCell{border-color:#777}
 #buyGiantCell:hover:not(.disabled){background:#414141}
-#buyMuscleCell{grid-column:1;grid-row:3;border-color:#b58b45}
+#buyMuscleCell{grid-column:2;grid-row:2;border-color:#b58b45}
 #buyMuscleCell:hover:not(.disabled){background:#49371d}
 #buyPhage{border-color:#b65aab}
 #buyPhage:hover:not(.disabled){background:#492044}
@@ -93,7 +93,7 @@ body{width:100vw;height:100vh;overflow:hidden;background:#000;font-family:'Press
     <div class="shop-item disabled" id="buyBlueCell"><div class="shop-name" id="blueName">???</div><div class="shop-price">15$</div></div>
     <div class="shop-item" id="buyCell"><div class="shop-name">RED CELL</div><div class="shop-price">5$</div></div>
     <div class="shop-item disabled" id="buyGiantCell"><div class="shop-name" id="giantName">???</div><div class="shop-price">30$</div></div>
-    <div class="shop-item disabled" id="buyMuscleCell"><div class="shop-name" id="muscleName">???</div><div class="shop-price">65$</div></div>
+    <div class="shop-item disabled" id="buyMuscleCell"><div class="shop-name" id="muscleName">???</div><div class="shop-price">100$</div></div>
   </div>
  </div>
 
@@ -142,7 +142,7 @@ let moneyUpgradeLevel=0,speedUpgradeLevel=0,moneyBoostValue=1,moneyBoostTotal=0;
 let bacteriaSlots=5,bacteriaSlotUpgradeCost=120,cocciPurchases=0,bacilliPurchases=0,phagePurchases=0;
 let hoveredCell=null,hoveredBacterium=null;
 let virusSpawnTimer=0;
-const RED_PRICE=5,BLUE_PRICE=15,GIANT_PRICE=30,MUSCLE_PRICE=65;
+const RED_PRICE=5,BLUE_PRICE=15,GIANT_PRICE=30,MUSCLE_PRICE=100;
 const muscleCluster={x:null,y:null,targetX:null,targetY:null,retarget:0};
 const random=(a,b)=>a+Math.random()*(b-a);
 const randomInt=(a,b)=>Math.floor(random(a,b+1));
@@ -420,7 +420,7 @@ function updateMuscleGrouping(dt,now){
   muscleCluster.x+=dx/d*step;muscleCluster.y+=dy/d*step;
   const maxSize=Math.max(...group.map(c=>c.visualSize));
   const radius=group.length===1?0:Math.max(maxSize*.72,maxSize*group.length/(Math.PI*2)*1.25);
-  const rotation=now*.018;
+  const rotation=now*.00035;
   group.forEach((c,i)=>{
     const a=rotation+i*Math.PI*2/group.length;
     const tx=muscleCluster.x+Math.cos(a)*radius,ty=muscleCluster.y+Math.sin(a)*radius;
