@@ -1,935 +1,535 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cell incremental</title>
-
+<title>Cell Colony</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
-
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:100vw;height:100vh;overflow:hidden;background:#000;font-family:'Press Start 2P',monospace}
+#money{position:fixed;left:20px;top:20px;z-index:1000;color:#fff;font-size:15px;text-shadow:2px 2px #555}
+#shop{position:fixed;left:20px;bottom:20px;z-index:1000;display:flex;flex-direction:column;gap:10px}
+.shop-item{background:#292929;border:2px solid #555;padding:13px;width:175px;color:#fff;cursor:pointer;text-align:center;transition:background .2s,transform .2s}
+.shop-item:hover:not(.disabled){background:#414141;transform:scale(1.03)}
+.shop-item:active:not(.disabled){transform:scale(.97)}
+.shop-item.disabled{opacity:.4;cursor:not-allowed}
+.shop-name{font-size:9px;line-height:1.8;margin-bottom:8px}
+.shop-price{font-size:8px}
+#buyBlueCell{border-color:#315b91}
+#buyBlueCell:hover:not(.disabled){background:#203b5e}
+#buyGiantCell{border-color:#777}
+#buyGiantCell:hover:not(.disabled){background:#414141}
+#upgradePanel{position:fixed;right:20px;bottom:20px;z-index:1000;display:flex;flex-direction:column;gap:9px;align-items:flex-end}
+#upgradeTitle{color:#aaa;font-size:9px;margin-bottom:3px;text-shadow:2px 2px #222}
+.upgrade{width:205px;padding:12px 10px;background:#252525;border:2px solid #555;color:#fff;cursor:pointer;text-align:center;transition:.2s}
+.upgrade:hover:not(.disabled){background:#383838;transform:scale(1.02)}
+.upgrade.disabled{opacity:.4;cursor:not-allowed}
+.upgrade-name{font-size:8px;line-height:1.8}
+.upgrade-info{font-size:7px;color:#aaa;margin-top:7px;line-height:1.8}
+#tooltip{position:fixed;z-index:2000;display:none;pointer-events:none;min-width:205px;padding:13px;background:#292929;border:2px solid #555;color:#fff;font-size:8px;line-height:2.2;box-shadow:3px 3px 0 #111}
+.tooltip-title{font-size:10px;margin-bottom:7px}
+.tooltip-status{color:#ff5555;margin-top:5px}
+.tooltip-status.blue{color:#55aaff}
+.tooltip-status.giant{color:#ddd}
+.tooltip-health{color:#8cff8c}
+.cell{position:absolute;object-fit:contain;transform-origin:center center;cursor:default;user-select:none;-webkit-user-drag:none;pointer-events:auto;will-change:transform,left,top}
+.cell.poppable{cursor:pointer}
+.cell.giant{z-index:1}
+.cell.normal{z-index:3}
+.virus{position:absolute;width:43px;height:43px;object-fit:contain;transform:translate(-50%,-50%);cursor:pointer;user-select:none;-webkit-user-drag:none;z-index:8;will-change:left,top}
+.virus.hit{filter:brightness(2)}
+.particle{position:absolute;pointer-events:none;will-change:transform,opacity;z-index:12}
+.spawn-particle{background:#e52b36}
+.death-particle{background:#ff1828;border-radius:0}
+.spawn-particle.blue{background:#398cff}
+.death-particle.blue{background:#2585ff}
+.spawn-particle.green{background:#48e65b}
+.death-particle.green{background:#27d943}
+@media(max-width:600px){
+ .shop-item{width:145px;padding:10px}
+ .upgrade{width:165px;padding:9px 6px}
+ .shop-name,.upgrade-name{font-size:7px}
+ #upgradeTitle{font-size:7px}
 }
-
-body {
-    width: 100vw;
-    height: 100vh;
-    overflow: hidden;
-    background: black;
-    font-family: 'Press Start 2P', monospace;
-}
-
-/* MONEY */
-
-#ui {
-    position: fixed;
-    left: 20px;
-    bottom: 20px;
-    z-index: 1000;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    color: white;
-}
-
-#money {
-    font-size: 15px;
-    padding: 8px 0;
-    text-shadow: 2px 2px #555;
-}
-
-.shop-item {
-    background: #292929;
-    border: 2px solid #555;
-    padding: 15px;
-    width: 175px;
-    color: white;
-    cursor: pointer;
-    text-align: center;
-    transition: background 0.2s, transform 0.2s;
-}
-
-.shop-item:hover {
-    background: #414141;
-    transform: scale(1.04);
-}
-
-.shop-item:active {
-    transform: scale(0.96);
-}
-
-.shop-name {
-    font-size: 10px;
-    margin-bottom: 13px;
-}
-
-.shop-price {
-    font-size: 9px;
-}
-
-.shop-item.disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-}
-
-.shop-item.disabled:hover {
-    transform: none;
-    background: #292929;
-}
-
-/* CELL TOOLTIP */
-
-#tooltip {
-    position: fixed;
-    z-index: 2000;
-    display: none;
-    pointer-events: none;
-
-    min-width: 205px;
-    padding: 13px;
-
-    background: #292929;
-    border: 2px solid #555;
-
-    color: white;
-    font-size: 8px;
-    line-height: 2.2;
-
-    box-shadow: 3px 3px 0 #111;
-}
-
-.tooltip-title {
-    font-size: 11px;
-    margin-bottom: 7px;
-}
-
-.tooltip-status {
-    color: #ff5555;
-    margin-top: 5px;
-}
-
-/* CELLS */
-
-.cell {
-    position: absolute;
-    width: 115px;
-    height: 115px;
-    object-fit: contain;
-    transform-origin: center center;
-    cursor: default;
-    user-select: none;
-    -webkit-user-drag: none;
-    will-change: transform, left, top;
-}
-
-.cell.poppable {
-    cursor: pointer;
-}
-
-/* ALL PARTICLES ARE SQUARE */
-
-.particle {
-    position: absolute;
-    pointer-events: none;
-    will-change: transform, opacity;
-}
-
-.spawn-particle {
-    background: #e52b36;
-}
-
-.death-particle {
-    background: #ff1828;
-    border-radius: 0;
-}
-
 </style>
 </head>
-
 <body>
+<div id="money">$10</div>
 
-<div id="ui">
+<div id="shop">
+  <div class="shop-item" id="buyCell"><div class="shop-name">RED CELL</div><div class="shop-price">5$</div></div>
+  <div class="shop-item disabled" id="buyBlueCell"><div class="shop-name" id="blueName">???</div><div class="shop-price">15$</div></div>
+  <div class="shop-item disabled" id="buyGiantCell"><div class="shop-name" id="giantName">???</div><div class="shop-price">30$</div></div>
+</div>
 
-    <div id="money">$10</div>
-
-    <div class="shop-item" id="buyCell">
-        <div class="shop-name">RED CELL</div>
-        <div class="shop-price">5$</div>
-    </div>
-
+<div id="upgradePanel">
+  <div id="upgradeTitle">UPGRADES</div>
+  <div class="upgrade" id="moneyUpgrade">
+    <div class="upgrade-name">MONEY BOOST</div>
+    <div class="upgrade-info" id="moneyUpgradeInfo"></div>
+  </div>
+  <div class="upgrade" id="speedUpgrade">
+    <div class="upgrade-name">FASTER SPLITTING</div>
+    <div class="upgrade-info" id="speedUpgradeInfo"></div>
+  </div>
 </div>
 
 <div id="tooltip">
-    <div class="tooltip-title">RED CELL</div>
-    <div id="tip-tier">TIER: 1</div>
-    <div id="tip-time">SPLIT: 30s</div>
-    <div class="tooltip-status" id="tip-status"></div>
+  <div class="tooltip-title" id="tip-title"></div>
+  <div id="tip-tier"></div>
+  <div id="tip-time"></div>
+  <div class="tooltip-health" id="tip-health"></div>
+  <div class="tooltip-status" id="tip-status"></div>
 </div>
 
 <script>
+"use strict";
 
-// --------------------------------
-// GLOBAL SETTINGS
-// --------------------------------
+// Core state
+const cells=[],particles=[],viruses=[],virusGroups=[];
+let money=10,blueUnlocked=false,giantUnlocked=false;
+let moneyUpgradeLevel=0,speedUpgradeLevel=0;
+let virusSpawnTimer=0;
+const RED_PRICE=5,BLUE_PRICE=15,GIANT_PRICE=30;
+const random=(a,b)=>a+Math.random()*(b-a);
+const randomInt=(a,b)=>Math.floor(random(a,b+1));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const smoothstep=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
 
-const cells = [];
-const particles = [];
+const $=id=>document.getElementById(id);
+const moneyDisplay=$("money"),buyButton=$("buyCell"),buyBlueButton=$("buyBlueCell"),buyGiantButton=$("buyGiantCell");
+const tooltip=$("tooltip"),tipTitle=$("tip-title"),tipTier=$("tip-tier"),tipTime=$("tip-time"),tipHealth=$("tip-health"),tipStatus=$("tip-status");
+let tooltipCell=null,lastPointer={x:20,y:20};
 
-let money = 10;
+function moneyUpgradeCost(){return Math.ceil(12*Math.pow(1.7,moneyUpgradeLevel))}
+function speedUpgradeCost(){return 15*Math.pow(2,speedUpgradeLevel)}
 
-const CELL_PRICE = 5;
-const POP_REWARD = 5;
-
-const random = (min, max) =>
-    min + Math.random() * (max - min);
-
-function smoothstep(t) {
-    t = Math.max(0, Math.min(1, t));
-    return t * t * (3 - 2 * t);
+function updateMoney(){
+  if(money>=30)blueUnlocked=true;
+  if(money>=GIANT_PRICE)giantUnlocked=true;
+  moneyDisplay.textContent="$"+money;
+  buyButton.classList.toggle("disabled",money<RED_PRICE);
+  buyBlueButton.classList.toggle("disabled",!blueUnlocked||money<BLUE_PRICE);
+  buyGiantButton.classList.toggle("disabled",!giantUnlocked||money<GIANT_PRICE);
+  $("blueName").textContent=blueUnlocked?"BLUE CELL":"???";
+  $("giantName").textContent=giantUnlocked?"GIANT CELL":"???";
+  updateUpgradeUI();
 }
-
-const moneyDisplay = document.getElementById("money");
-const buyButton = document.getElementById("buyCell");
-
-const tooltip = document.getElementById("tooltip");
-const tipTier = document.getElementById("tip-tier");
-const tipTime = document.getElementById("tip-time");
-const tipStatus = document.getElementById("tip-status");
-
-// --------------------------------
-// MONEY
-// --------------------------------
-
-function updateMoney() {
-
-    moneyDisplay.textContent = "$" + money;
-
-    buyButton.classList.toggle(
-        "disabled",
-        money < CELL_PRICE
-    );
-
+function addMoney(n){money+=n;updateMoney()}
+function updateUpgradeUI(){
+  const mc=moneyUpgradeCost(),sc=speedUpgradeCost();
+  $("moneyUpgradeInfo").textContent="+$"+(moneyUpgradeLevel+1)+" POP REWARD | COST: $"+mc;
+  $("speedUpgradeInfo").textContent="-"+(speedUpgradeLevel+1)+"s SPLIT TIME | COST: $"+sc;
+  $("moneyUpgrade").classList.toggle("disabled",money<mc);
+  $("speedUpgrade").classList.toggle("disabled",money<sc);
 }
-
-function addMoney(amount) {
-    money += amount;
-    updateMoney();
-}
-
-// --------------------------------
-// TOOLTIP
-// --------------------------------
-
-let tooltipCell = null;
-
-document.addEventListener("mousemove", (e) => {
-
-    if (!tooltipCell) return;
-
-    const offset = 18;
-
-    let x = e.clientX + offset;
-    let y = e.clientY + offset;
-
-    // Keep tooltip inside screen
-    const width = tooltip.offsetWidth;
-    const height = tooltip.offsetHeight;
-
-    if (x + width > innerWidth - 8) {
-        x = e.clientX - width - offset;
-    }
-
-    if (y + height > innerHeight - 8) {
-        y = e.clientY - height - offset;
-    }
-
-    tooltip.style.left = x + "px";
-    tooltip.style.top = y + "px";
-
+$("moneyUpgrade").addEventListener("click",()=>{
+  const cost=moneyUpgradeCost();if(money<cost)return;
+  money-=cost;moneyUpgradeLevel++;updateMoney();
+});
+$("speedUpgrade").addEventListener("click",()=>{
+  const cost=speedUpgradeCost();if(money<cost)return;
+  money-=cost;speedUpgradeLevel++;updateMoney();
 });
 
-function showTooltip(s) {
-
-    tooltipCell = s;
-
-    tooltip.style.display = "block";
-
-    updateTooltip(s);
-
+// Tooltip positioning is updated immediately on show, not on the next mouse event.
+function positionTooltip(x,y){
+  const gap=18,w=tooltip.offsetWidth,h=tooltip.offsetHeight;
+  let left=x+gap,top=y+gap;
+  if(left+w>innerWidth-8)left=x-w-gap;
+  if(top+h>innerHeight-8)top=y-h-gap;
+  tooltip.style.left=clamp(left,4,Math.max(4,innerWidth-w-4))+"px";
+  tooltip.style.top=clamp(top,4,Math.max(4,innerHeight-h-4))+"px";
+}
+document.addEventListener("mousemove",e=>{
+  lastPointer={x:e.clientX,y:e.clientY};
+  if(tooltipCell)positionTooltip(lastPointer.x,lastPointer.y);
+});
+function showTooltip(s){
+  tooltipCell=s;updateTooltip(s);
+  tooltip.style.display="block";
+  positionTooltip(lastPointer.x,lastPointer.y);
+}
+function hideTooltip(s){
+  if(tooltipCell!==s)return;
+  tooltipCell=null;tooltip.style.display="none";
+}
+function updateTooltip(s){
+  if(!s||s.stage==="dead")return;
+  tipTitle.textContent=s.type==="blue"?"BLUE CELL":s.type==="giant"?"GIANT CELL":"RED CELL";
+  tipTier.textContent="TIER: "+(s.generation+1);
+  const remaining=Math.max(0,s.reproductionTime-s.age);
+  tipTime.textContent=s.generation>=2?"DIES: "+remaining.toFixed(1)+"s":"SPLIT: "+remaining.toFixed(1)+"s";
+  tipHealth.textContent="HEALTH: "+Math.max(0,s.health).toFixed(1)+"/"+s.maxHealth;
+  tipStatus.className="tooltip-status"+(s.type==="blue"?" blue":s.type==="giant"?" giant":"");
+  if(s.canPop){
+    tipStatus.textContent=s.type==="blue"?"POPPABLE +$1-$6":s.type==="giant"?"POPPABLE +$5-$12":"POPPABLE +$2-$5";
+  }else if(s.infected)tipStatus.textContent="INFECTED";
+  else tipStatus.textContent="";
 }
 
-function hideTooltip(s) {
-
-    if (tooltipCell !== s) return;
-
-    tooltipCell = null;
-    tooltip.style.display = "none";
-
+function randomPosition(){
+  const margin=130;
+  return{x:random(margin,Math.max(margin,innerWidth-margin)),y:random(margin,Math.max(margin,innerHeight-margin))};
+}
+function clampCellPosition(s){
+  const radius=(s.visualSize||115*s.size)*.5;
+  s.x=clamp(s.x,radius,Math.max(radius,innerWidth-radius));
+  s.y=clamp(s.y,radius,Math.max(radius,innerHeight-radius));
 }
 
-function updateTooltip(s) {
+// Particles are positioned in the DOM at creation time, preventing a one-frame flash at (0,0).
+function createParticles(x,y,kind,count,color="red"){
+  for(let i=0;i<count;i++){
+    const el=document.createElement("div"),spawn=kind==="spawn",size=spawn?random(3,7):random(5,11);
+    el.className="particle "+(spawn?"spawn-particle":"death-particle")+(color==="red"?"": " "+color);
+    el.style.width=size+"px";el.style.height=size+"px";
+    const px=x+random(-5,5),py=y+random(-5,5);
+    el.style.left=px+"px";el.style.top=py+"px";
+    document.body.appendChild(el);
+    const angle=random(0,Math.PI*2),speed=spawn?random(20,65):random(55,155);
+    particles.push({element:el,x:px,y:py,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
+      rotation:random(0,360),rotationSpeed:random(-300,300),life:0,
+      duration:spawn?random(1.5,2.8):random(1.2,2.3),gravity:spawn?5:12});
+  }
+}
 
-    if (!s || s.stage === "dead") return;
+function countLivingBlue(){return cells.filter(s=>s.type==="blue"&&s.stage==="alive").length}
+function effectiveSplitTime(base){
+  return Math.max(4,base-speedUpgradeLevel);
+}
 
-    tipTier.textContent = "TIER: " + (s.generation + 1);
+function createCell(x,y,size=1,generation=0,type="red"){
+  const el=document.createElement("img");
+  el.className="cell "+(type==="giant"?"giant":"normal");
+  el.src=type==="blue"?"blue cell.png":type==="giant"?"giant.png":"red cell.png";
+  el.draggable=false;
+  const isBlue=type==="blue",isGiant=type==="giant";
+  const baseTime=generation>=2?random(5,9):
+    isGiant?random(90,135):
+    isBlue?random(20,35):random(30,45);
+  const maxHealth=(isGiant?60:10)/Math.pow(2,generation);
+  const visualSize=115*size*(isGiant?3:1)*(isBlue?.84:1);
+  const s={
+    element:el,x,y,startX:x,startY:y,targetX:x,targetY:y,
+    size,visualSize,generation,type,elapsed:0,duration:isGiant?random(18,27):random(7,13),
+    wait:random(.1,1),rotation:random(0,360),
+    rotationSpeed:(isGiant?random(2,5):random(7,14))*(Math.random()<.5?-1:1),
+    phase:random(0,100),speed:isGiant?random(.18,.32):random(.65,1.15),
+    amplitude:isGiant?random(.025,.055):random(.09,.16),
+    scaleX:1,scaleY:1,age:0,baseReproductionTime:baseTime,
+    reproductionTime:effectiveSplitTime(baseTime),stage:"alive",stageTime:0,
+    hoverScale:1,hovered:false,canPop:generation===1,
+    maxHealth,health:maxHealth,infected:false,virusGroup:null,
+    movementFactor:isGiant?.35:isBlue?1.12:1
+  };
+  el.style.width=visualSize+"px";el.style.height=visualSize+"px";
+  // Set initial coordinates before insertion to avoid a flash in the top-left corner.
+  el.style.left=x+"px";el.style.top=y+"px";
+  el.style.transform="translate(-50%,-50%)";
+  document.body.appendChild(el);
+  if(s.canPop)el.classList.add("poppable");
+  el.addEventListener("mouseenter",()=>{
+    if(s.stage!=="alive")return;
+    s.hovered=true;showTooltip(s);
+  });
+  el.addEventListener("mouseleave",()=>{s.hovered=false;hideTooltip(s)});
+  el.addEventListener("click",()=>{
+    if(!s.canPop||s.stage!=="alive")return;
+    const baseReward=s.type==="blue"?randomInt(1,6):s.type==="giant"?randomInt(5,12):randomInt(2,5);
+    addMoney(baseReward+moneyUpgradeLevel);
+    createParticles(s.x,s.y,"death",28,s.type==="giant"?"red":s.type);
+    hideTooltip(s);s.stage="dead";el.remove();
+  });
+  cells.push(s);
+  return s;
+}
 
-    if (s.generation === 0) {
+function chooseDestination(s){
+  const margin=Math.max(80,s.visualSize*.55);
+  s.startX=s.x;s.startY=s.y;
+  s.targetX=random(margin,Math.max(margin,innerWidth-margin));
+  s.targetY=random(margin,Math.max(margin,innerHeight-margin));
+  s.elapsed=0;
+  s.duration=s.type==="giant"?random(18,27):
+    s.type==="blue"&&countLivingBlue()>1?random(5,9):random(7,13);
+}
+function updateMovement(s,dt){
+  if(s.wait>0){s.wait=Math.max(0,s.wait-dt);return}
+  s.elapsed+=dt;
+  const t=Math.min(s.elapsed/s.duration,1),e=smoothstep(t);
+  s.x=s.startX+(s.targetX-s.startX)*e;
+  s.y=s.startY+(s.targetY-s.startY)*e;
+  if(t>=1){s.wait=random(.15,1.2);chooseDestination(s)}
+}
 
-        const remaining = Math.max(
-            0,
-            s.reproductionTime - s.age
-        );
-
-        tipTime.textContent =
-            "SPLIT: " + remaining.toFixed(1) + "s";
-
-        tipStatus.textContent = "";
-
+// Blue grouping uses gentle steering on the current position. It does not reset
+// the movement interpolation or write stale coordinates after rendering.
+function updateBlueGrouping(dt){
+  const group=cells.filter(s=>s.type==="blue"&&s.stage==="alive");
+  if(group.length<2)return;
+  const snapshot=group.map(s=>({s,x:s.x,y:s.y}));
+  for(const item of snapshot){
+    const s=item.s;let cx=0,cy=0,n=0,rx=0,ry=0;
+    for(const other of snapshot){
+      if(other.s===s)continue;
+      const dx=other.x-item.x,dy=other.y-item.y,d=Math.hypot(dx,dy)||1;
+      cx+=other.x;cy+=other.y;n++;
+      const minDist=(s.visualSize+other.s.visualSize)*.43;
+      if(d<minDist){const f=(minDist-d)/minDist;rx-=(dx/d)*f;ry-=(dy/d)*f}
     }
-
-    else if (s.generation === 1) {
-
-        const remaining = Math.max(
-            0,
-            s.reproductionTime - s.age
-        );
-
-        tipTime.textContent =
-            "SPLIT: " + remaining.toFixed(1) + "s";
-
-        tipStatus.textContent = "POPPABLE +$5";
-
-    }
-
-    else {
-
-        const remaining = Math.max(
-            0,
-            s.reproductionTime - s.age
-        );
-
-        tipTime.textContent =
-            "DIES: " + remaining.toFixed(1) + "s";
-
-        tipStatus.textContent = "";
-
-    }
-
+    if(!n)continue;
+    cx/=n;cy/=n;
+    const dx=cx-item.x,dy=cy-item.y,d=Math.hypot(dx,dy);
+    let ax=0,ay=0;
+    if(d>190){const f=Math.min(1,(d-190)/220);ax=dx*f*.45;ay=dy*f*.45}
+    const steerX=(ax+rx*55)*dt;
+    const steerY=(ay+ry*55)*dt;
+    // Shift the active movement path together with the cell. This keeps the
+    // attraction/separation steering from being overwritten next frame.
+    s.x+=steerX;s.y+=steerY;
+    s.startX+=steerX;s.startY+=steerY;
+    s.targetX+=steerX;s.targetY+=steerY;
+    clampCellPosition(s);
+    const shiftX=s.x-(item.x+steerX),shiftY=s.y-(item.y+steerY);
+    s.startX+=shiftX;s.targetX+=shiftX;
+    s.startY+=shiftY;s.targetY+=shiftY;
+  }
 }
 
-// --------------------------------
-// RANDOM POSITIONS
-// --------------------------------
-
-function randomPosition() {
-
-    const margin = 130;
-
-    return {
-        x: random(margin, Math.max(margin, innerWidth - margin)),
-        y: random(margin, Math.max(margin, innerHeight - margin))
-    };
-
+function startSplitting(s){s.stage="stopping";s.stageTime=0;s.targetX=s.x;s.targetY=s.y;hideTooltip(s)}
+function splitCell(s){
+  const x=s.x,y=s.y,type=s.type,g=s.generation+1;
+  s.stage="dead";hideTooltip(s);
+  createParticles(x,y,"death",30,type==="giant"?"red":type);
+  // Giant cells sometimes produce a burst of five offspring; otherwise two.
+  const childCount=type==="giant"&&Math.random()<.35?5:2;
+  const childSize=s.size*.67;
+  for(let i=0;i<childCount;i++){
+    const angle=(Math.PI*2*i)/childCount+(childCount===2?0:random(-.12,.12));
+    const distance=(type==="giant"?s.visualSize*.42:48*s.size);
+    const child=createCell(x+Math.cos(angle)*distance,y+Math.sin(angle)*distance+random(-8,8),childSize,g,type);
+    chooseDestination(child);
+  }
 }
-
-// --------------------------------
-// PARTICLES
-// --------------------------------
-
-function createParticles(x, y, type, amount) {
-
-    for (let i = 0; i < amount; i++) {
-
-        const particle = document.createElement("div");
-
-        const isSpawn = type === "spawn";
-
-        const size = isSpawn
-            ? random(3, 7)
-            : random(5, 11);
-
-        particle.className = "particle " +
-            (isSpawn ? "spawn-particle" : "death-particle");
-
-        particle.style.width = size + "px";
-        particle.style.height = size + "px";
-
-        document.body.appendChild(particle);
-
-        const angle = random(0, Math.PI * 2);
-
-        const speed = isSpawn
-            ? random(20, 65)
-            : random(55, 155);
-
-        particles.push({
-
-            element: particle,
-
-            x: x + random(-5, 5),
-            y: y + random(-5, 5),
-
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed,
-
-            rotation: random(0, 360),
-            rotationSpeed: random(-300, 300),
-
-            life: 0,
-
-            duration: isSpawn
-                ? random(1.5, 2.8)
-                : random(1.2, 2.3),
-
-            gravity: isSpawn ? 5 : 12
-
-        });
-
-    }
-
-}
-
-// --------------------------------
-// CELL CREATION
-// --------------------------------
-
-function createCell(x, y, size = 1, generation = 0) {
-
-    const element = document.createElement("img");
-
-    element.className = "cell";
-    element.src = "red cell.png";
-    element.draggable = false;
-
-    document.body.appendChild(element);
-
-    const s = {
-
-        element,
-
-        x,
-        y,
-
-        startX: x,
-        startY: y,
-
-        targetX: x,
-        targetY: y,
-
-        size,
-        generation,
-
-        elapsed: 0,
-        duration: random(7, 13),
-
-        wait: random(0.1, 1),
-
-        rotation: random(0, 360),
-        rotationSpeed: random(7, 14) *
-            (Math.random() < 0.5 ? 1 : -1),
-
-        phase: random(0, 100),
-        speed: random(0.65, 1.15),
-        amplitude: random(0.09, 0.16),
-
-        scaleX: 1,
-        scaleY: 1,
-
-        age: 0,
-
-        // Tier 3 gets a much shorter lifespan
-        reproductionTime: generation >= 2
-            ? random(5, 9)
-            : random(30, 45),
-
-        stage: "alive",
-        stageTime: 0,
-
-        hoverScale: 1,
-        hovered: false,
-
-        canPop: generation === 1
-
-    };
-
-    element.style.width = (115 * size) + "px";
-    element.style.height = (115 * size) + "px";
-
-    if (s.canPop) {
-        element.classList.add("poppable");
-    }
-
-    // HOVER
-
-    element.addEventListener("mouseenter", () => {
-
-        if (s.stage !== "alive") return;
-
-        s.hovered = true;
-        showTooltip(s);
-
-    });
-
-    element.addEventListener("mouseleave", () => {
-
-        s.hovered = false;
-        hideTooltip(s);
-
-    });
-
-    // CLICK TO POP
-
-    element.addEventListener("click", () => {
-
-        if (!s.canPop || s.stage !== "alive") return;
-
-        addMoney(POP_REWARD);
-
-        createParticles(
-            s.x,
-            s.y,
-            "death",
-            28
-        );
-
-        hideTooltip(s);
-
-        s.stage = "dead";
-        s.element.remove();
-
-    });
-
-    cells.push(s);
-
-    return s;
-
-}
-
-// --------------------------------
-// BUYING CELLS
-// --------------------------------
-
-buyButton.addEventListener("click", () => {
-
-    if (money < CELL_PRICE) return;
-
-    money -= CELL_PRICE;
-    updateMoney();
-
-    const pos = randomPosition();
-
-    const cell = createCell(
-        pos.x,
-        pos.y,
-        random(0.95, 1.08),
-        0
-    );
-
-    createParticles(
-        cell.x,
-        cell.y,
-        "spawn",
-        22
-    );
-
-    chooseDestination(cell);
-
+function startNaturalDeath(s){s.stage="shrinking";s.stageTime=0;s.hovered=false;hideTooltip(s)}
+function naturalDeath(s){createParticles(s.x,s.y,"death",25,s.type==="giant"?"red":s.type);s.stage="dead";hideTooltip(s);s.element.remove()}
+
+// Purchases
+buyButton.addEventListener("click",()=>{
+  if(money<RED_PRICE)return;
+  money-=RED_PRICE;updateMoney();
+  const p=randomPosition(),s=createCell(p.x,p.y,random(.95,1.08),0,"red");
+  createParticles(s.x,s.y,"spawn",22,"red");chooseDestination(s);
+});
+buyBlueButton.addEventListener("click",()=>{
+  if(!blueUnlocked||money<BLUE_PRICE)return;
+  money-=BLUE_PRICE;updateMoney();
+  const r=Math.random(),amount=r<.05?3:r<.35?2:1,center=randomPosition();
+  for(let i=0;i<amount;i++){
+    const angle=(Math.PI*2*i)/amount+random(-.12,.12),radius=amount===1?0:58;
+    const p={x:center.x+Math.cos(angle)*radius,y:center.y+Math.sin(angle)*radius};
+    const s=createCell(p.x,p.y,random(.9,.98),0,"blue");
+    createParticles(s.x,s.y,"spawn",22,"blue");chooseDestination(s);
+  }
+});
+buyGiantButton.addEventListener("click",()=>{
+  if(!giantUnlocked||money<GIANT_PRICE)return;
+  money-=GIANT_PRICE;updateMoney();
+  const p=randomPosition(),s=createCell(p.x,p.y,1,0,"giant");
+  createParticles(s.x,s.y,"spawn",30,"red");chooseDestination(s);
 });
 
-// --------------------------------
-// MOVEMENT
-// --------------------------------
-
-function chooseDestination(s) {
-
-    const margin = 100;
-
-    s.startX = s.x;
-    s.startY = s.y;
-
-    s.targetX = random(
-        margin,
-        Math.max(margin, innerWidth - margin)
-    );
-
-    s.targetY = random(
-        margin,
-        Math.max(margin, innerHeight - margin)
-    );
-
-    s.elapsed = 0;
-    s.duration = random(7, 13);
-
+// Virus groups
+function spawnVirusGroup(){
+  const amount=randomInt(3,5),edge=randomInt(0,3),pad=75;
+  let cx,cy;
+  if(edge===0){cx=random(pad,Math.max(pad,innerWidth-pad));cy=pad}
+  else if(edge===1){cx=innerWidth-pad;cy=random(pad,Math.max(pad,innerHeight-pad))}
+  else if(edge===2){cx=random(pad,Math.max(pad,innerWidth-pad));cy=innerHeight-pad}
+  else{cx=pad;cy=random(pad,Math.max(pad,innerHeight-pad))}
+  const group={viruses:[],target:null,state:"idle",idleTime:random(2,4),attackTimer:0,active:true};
+  virusGroups.push(group);
+  const spacing=58;
+  for(let i=0;i<amount;i++){
+    const angle=2*Math.PI*i/amount;
+    const v=createVirus(cx+Math.cos(angle)*spacing,cy+Math.sin(angle)*spacing,group);
+    group.viruses.push(v);
+    // Green particles originate at each virus's actual spawn point.
+    createParticles(v.x,v.y,"spawn",9,"green");
+  }
+}
+function createVirus(x,y,group){
+  const el=document.createElement("img");
+  el.className="virus";el.src="virus.png";el.draggable=false;
+  el.style.left=x+"px";el.style.top=y+"px";
+  document.body.appendChild(el);
+  const v={element:el,x,y,group,hits:0,alive:true,speed:random(145,185),phase:random(0,Math.PI*2),idleX:x,idleY:y};
+  el.addEventListener("click",e=>{
+    e.stopPropagation();if(!v.alive)return;
+    v.hits++;el.classList.add("hit");
+    setTimeout(()=>{if(v.alive)el.classList.remove("hit")},130);
+    if(v.hits>=2)destroyVirus(v);
+  });
+  viruses.push(v);return v;
+}
+function destroyVirus(v){
+  if(!v.alive)return;
+  v.alive=false;createParticles(v.x,v.y,"death",12,"green");v.element.remove();
+  const g=v.group;g.viruses=g.viruses.filter(q=>q!==v);
+  if(g.viruses.length===0){
+    g.active=false;
+    if(g.target){g.target.infected=false;g.target.virusGroup=null}
+  }
+}
+function chooseVirusTarget(g){
+  const candidates=cells.filter(s=>s.stage==="alive"&&!s.infected);
+  if(!candidates.length){g.state="waiting";g.target=null;return}
+  const target=candidates[randomInt(0,candidates.length-1)];
+  g.target=target;target.infected=true;target.virusGroup=g;
+  g.state="attacking";g.attackTimer=0;
+}
+function moveVirus(v,x,y,dt){
+  const dx=x-v.x,dy=y-v.y,d=Math.hypot(dx,dy)||1,step=Math.min(d,v.speed*dt);
+  v.x+=dx/d*step;v.y+=dy/d*step;
+  v.element.style.left=v.x+"px";v.element.style.top=v.y+"px";
+}
+function updateVirusGroup(g,dt){
+  if(!g.active)return;
+  g.viruses=g.viruses.filter(v=>v.alive);
+  if(!g.viruses.length){g.active=false;return}
+  if(g.state==="idle"){
+    g.idleTime-=dt;
+    for(const v of g.viruses){
+      v.phase+=dt;
+      const tx=v.idleX+Math.sin(v.phase*1.1)*9,ty=v.idleY+Math.cos(v.phase*.9)*9;
+      moveVirus(v,tx,ty,dt);
+    }
+    if(g.idleTime<=0)chooseVirusTarget(g);
+    return;
+  }
+  if(g.state==="waiting"){
+    if(!g.target)chooseVirusTarget(g);
+    return;
+  }
+  const target=g.target;
+  if(!target||target.stage!=="alive"){
+    if(target){target.infected=false;target.virusGroup=null}
+    g.target=null;g.state="waiting";g.attackTimer=0;return;
+  }
+  // Approach rapidly, then crowd around the cell.
+  for(let i=0;i<g.viruses.length;i++){
+    const v=g.viruses[i],angle=2*Math.PI*i/g.viruses.length;
+    const radius=target.visualSize*.12+5;
+    moveVirus(v,target.x+Math.cos(angle)*radius,target.y+Math.sin(angle)*radius,dt);
+  }
+  const allClose=g.viruses.every(v=>Math.hypot(v.x-target.x,v.y-target.y)<target.visualSize*.34+15);
+  if(allClose){
+    g.attackTimer+=dt;
+    while(g.attackTimer>=1&&target.stage==="alive"){
+      g.attackTimer-=1;target.health-=1;
+      if(tooltipCell===target)updateTooltip(target);
+      if(target.health<=0)virusKillsCell(g,target);
+    }
+  }
+}
+function virusKillsCell(g,target){
+  if(target.stage==="dead")return;
+  const x=target.x,y=target.y;
+  createParticles(x,y,"death",30,target.type==="giant"?"red":target.type);
+  hideTooltip(target);target.stage="dead";target.element.remove();
+  target.infected=false;target.virusGroup=null;
+  // A replacement virus appears at the cell's death position, with particles there.
+  const replacement=createVirus(x,y,g);g.viruses.push(replacement);
+  createParticles(x,y,"spawn",12,"green");
+  g.target=null;g.state="waiting";g.attackTimer=0;
+}
+function updateVirusSpawner(dt){
+  virusSpawnTimer+=dt;
+  while(virusSpawnTimer>=15){
+    virusSpawnTimer-=15;
+    if(Math.random()<.10)spawnVirusGroup();
+  }
 }
 
-function updateMovement(s, dt) {
-
-    if (s.wait > 0) {
-        s.wait -= dt;
-        return;
+// Cell simulation
+function updateCell(s,dt,now){
+  if(s.stage==="dead")return;
+  s.rotation+=s.rotationSpeed*dt;
+  if(s.stage==="alive"){
+    s.age+=dt;
+    if(s.age>=s.reproductionTime){
+      if(s.generation>=2)startNaturalDeath(s);else startSplitting(s);
     }
-
-    s.elapsed += dt;
-
-    const t = Math.min(s.elapsed / s.duration, 1);
-    const eased = smoothstep(t);
-
-    s.x = s.startX +
-        (s.targetX - s.startX) * eased;
-
-    s.y = s.startY +
-        (s.targetY - s.startY) * eased;
-
-    if (t >= 1) {
-
-        s.wait = random(0.15, 1.2);
-        chooseDestination(s);
-
-    }
-
+    if(s.stage==="alive")updateMovement(s,dt);
+  }
+  if(s.stage==="stopping"){
+    s.stageTime+=dt;s.scaleX=1+Math.sin(now*.002)*.035;s.scaleY=1+Math.cos(now*.002)*.035;
+    if(s.stageTime>=2){s.stage="stretching";s.stageTime=0}
+  }
+  if(s.stage==="stretching"){
+    s.stageTime+=dt;const t=Math.min(s.stageTime/.9,1),f=smoothstep(t);
+    s.scaleX=1+f*1.5;s.scaleY=1-f*.48;
+    if(t>=1){splitCell(s);return}
+  }
+  if(s.stage==="shrinking"){
+    s.stageTime+=dt;const t=Math.min(s.stageTime/.65,1),f=smoothstep(t);
+    s.scaleX=1-f*.9;s.scaleY=1-f*.9;
+    if(t>=1){naturalDeath(s);return}
+  }
+  if(s.stage==="alive"){
+    const time=now*.001*s.speed+s.phase;
+    const wave=Math.sin(time)*.48+Math.sin(time*1.73+1.4)*.25+Math.sin(time*.61+3.2)*.18+Math.sin(time*2.31+.7)*.09;
+    const squash=wave*s.amplitude;s.scaleX=1+squash;s.scaleY=1-squash*.85;
+  }
+  const hoverTarget=s.hovered&&s.canPop?1.22:1;
+  s.hoverScale+=(hoverTarget-s.hoverScale)*Math.min(1,dt*9);
+  if(tooltipCell===s)updateTooltip(s);
+  clampCellPosition(s);
+  s.element.style.left=s.x+"px";s.element.style.top=s.y+"px";
+  s.element.style.transform=`translate(-50%,-50%) rotate(${s.rotation}deg) scale(${s.scaleX*s.hoverScale},${s.scaleY*s.hoverScale})`;
+}
+function updateParticles(dt){
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i];p.life+=dt;const progress=p.life/p.duration;
+    if(progress>=1){p.element.remove();particles.splice(i,1);continue}
+    p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=p.gravity*dt;
+    p.rotation+=p.rotationSpeed*dt;p.vx*=Math.pow(.98,dt*60);p.vy*=Math.pow(.98,dt*60);
+    p.element.style.left=p.x+"px";p.element.style.top=p.y+"px";
+    p.element.style.opacity=1-progress;
+    p.element.style.transform=`translate(-50%,-50%) rotate(${p.rotation}deg) scale(${1-progress*.3})`;
+  }
 }
 
-// --------------------------------
-// CELL SPLITTING
-// --------------------------------
-
-function startSplitting(s) {
-
-    s.stage = "stopping";
-    s.stageTime = 0;
-
-    s.targetX = s.x;
-    s.targetY = s.y;
-
+// Main loop
+let lastTime=performance.now();
+function animate(now){
+  const dt=Math.min((now-lastTime)/1000,.05);lastTime=now;
+  for(let i=cells.length-1;i>=0;i--){
+    const s=cells[i];updateCell(s,dt,now);
+    if(s.stage==="dead"){s.element.remove();cells.splice(i,1)}
+  }
+  updateBlueGrouping(dt);
+  // Render again after flock steering so the visible sprite always matches its state.
+  for(const s of cells){
+    if(s.stage!=="dead"){
+      s.element.style.left=s.x+"px";s.element.style.top=s.y+"px";
+    }
+  }
+  updateVirusSpawner(dt);
+  for(const g of virusGroups)updateVirusGroup(g,dt);
+  for(let i=virusGroups.length-1;i>=0;i--)if(!virusGroups[i].active)virusGroups.splice(i,1);
+  updateParticles(dt);
+  requestAnimationFrame(animate);
 }
-
-function splitCell(s) {
-
-    const x = s.x;
-    const y = s.y;
-
-    s.stage = "dead";
-
-    hideTooltip(s);
-
-    createParticles(x, y, "death", 30);
-
-    const separation = 48 * s.size;
-    const childSize = s.size * 0.67;
-
-    const left = createCell(
-        x - separation,
-        y + random(-12, 12),
-        childSize,
-        s.generation + 1
-    );
-
-    const right = createCell(
-        x + separation,
-        y + random(-12, 12),
-        childSize,
-        s.generation + 1
-    );
-
-    chooseDestination(left);
-    chooseDestination(right);
-
-}
-
-// --------------------------------
-// NATURAL DEATH
-// --------------------------------
-
-function startNaturalDeath(s) {
-
-    s.stage = "shrinking";
-    s.stageTime = 0;
-
-    s.hovered = false;
-    hideTooltip(s);
-
-}
-
-function naturalDeath(s) {
-
-    createParticles(
-        s.x,
-        s.y,
-        "death",
-        25
-    );
-
-    s.stage = "dead";
-
-    hideTooltip(s);
-
-    s.element.remove();
-
-}
-
-// --------------------------------
-// CELL UPDATE
-// --------------------------------
-
-function updateCell(s, dt, now) {
-
-    if (s.stage === "dead") return;
-
-    s.rotation += s.rotationSpeed * dt;
-
-    if (s.stage === "alive") {
-
-        s.age += dt;
-
-        if (s.age >= s.reproductionTime) {
-
-            if (s.generation >= 2) {
-                startNaturalDeath(s);
-            } else {
-                startSplitting(s);
-            }
-
-        }
-
-        if (s.stage === "alive") {
-            updateMovement(s, dt);
-        }
-
-    }
-
-    // Stop before splitting
-
-    if (s.stage === "stopping") {
-
-        s.stageTime += dt;
-
-        s.scaleX = 1 + Math.sin(now * 0.002) * 0.035;
-        s.scaleY = 1 + Math.cos(now * 0.002) * 0.035;
-
-        if (s.stageTime >= 2) {
-
-            s.stage = "stretching";
-            s.stageTime = 0;
-
-        }
-
-    }
-
-    // Horizontal stretch
-
-    if (s.stage === "stretching") {
-
-        s.stageTime += dt;
-
-        const t = Math.min(s.stageTime / 0.9, 1);
-        const stretch = smoothstep(t);
-
-        s.scaleX = 1 + stretch * 1.5;
-        s.scaleY = 1 - stretch * 0.48;
-
-        if (t >= 1) {
-
-            splitCell(s);
-            return;
-
-        }
-
-    }
-
-    // Quick final-generation shrink
-
-    if (s.stage === "shrinking") {
-
-        s.stageTime += dt;
-
-        const t = Math.min(s.stageTime / 0.65, 1);
-        const shrink = smoothstep(t);
-
-        s.scaleX = 1 - shrink * 0.9;
-        s.scaleY = 1 - shrink * 0.9;
-
-        if (t >= 1) {
-
-            naturalDeath(s);
-            return;
-
-        }
-
-    }
-
-    // Organic deformation
-
-    if (s.stage === "alive") {
-
-        const time = now * 0.001 * s.speed + s.phase;
-
-        const wave1 = Math.sin(time);
-        const wave2 = Math.sin(time * 1.73 + 1.4);
-        const wave3 = Math.sin(time * 0.61 + 3.2);
-        const wave4 = Math.sin(time * 2.31 + 0.7);
-
-        const organic =
-            wave1 * 0.48 +
-            wave2 * 0.25 +
-            wave3 * 0.18 +
-            wave4 * 0.09;
-
-        const squash = organic * s.amplitude;
-
-        s.scaleX = 1 + squash;
-        s.scaleY = 1 - squash * 0.85;
-
-    }
-
-    // Hover growth
-
-    const hoverTarget =
-        s.hovered && s.canPop ? 1.22 : 1;
-
-    s.hoverScale +=
-        (hoverTarget - s.hoverScale) *
-        Math.min(1, dt * 9);
-
-    // Update tooltip while hovering
-
-    if (tooltipCell === s) {
-        updateTooltip(s);
-    }
-
-    // Apply center-based transformation
-
-    s.element.style.left = s.x + "px";
-    s.element.style.top = s.y + "px";
-
-    s.element.style.transform = `
-        translate(-50%, -50%)
-        rotate(${s.rotation}deg)
-        scale(
-            ${s.scaleX * s.hoverScale},
-            ${s.scaleY * s.hoverScale}
-        )
-    `;
-
-}
-
-// --------------------------------
-// PARTICLE UPDATE
-// --------------------------------
-
-function updateParticles(dt) {
-
-    for (let i = particles.length - 1; i >= 0; i--) {
-
-        const p = particles[i];
-
-        p.life += dt;
-
-        const progress = p.life / p.duration;
-
-        if (progress >= 1) {
-
-            p.element.remove();
-            particles.splice(i, 1);
-            continue;
-
-        }
-
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-
-        p.vy += p.gravity * dt;
-
-        p.rotation += p.rotationSpeed * dt;
-
-        p.vx *= Math.pow(0.98, dt * 60);
-        p.vy *= Math.pow(0.98, dt * 60);
-
-        p.element.style.left = p.x + "px";
-        p.element.style.top = p.y + "px";
-
-        p.element.style.opacity = 1 - progress;
-
-        p.element.style.transform = `
-            translate(-50%, -50%)
-            rotate(${p.rotation}deg)
-            scale(${1 - progress * 0.3})
-        `;
-
-    }
-
-}
-
-// --------------------------------
-// MAIN LOOP
-// --------------------------------
-
-let lastTime = performance.now();
-
-function animate(now) {
-
-    const dt = Math.min(
-        (now - lastTime) / 1000,
-        0.05
-    );
-
-    lastTime = now;
-
-    for (let i = cells.length - 1; i >= 0; i--) {
-
-        const s = cells[i];
-
-        updateCell(s, dt, now);
-
-        if (s.stage === "dead") {
-
-            s.element.remove();
-            cells.splice(i, 1);
-
-        }
-
-    }
-
-    updateParticles(dt);
-
-    requestAnimationFrame(animate);
-
-}
-
-// --------------------------------
-// RESIZE
-// --------------------------------
-
-window.addEventListener("resize", () => {
-
-    cells.forEach(s => {
-
-        s.x = Math.max(
-            100,
-            Math.min(innerWidth - 100, s.x)
-        );
-
-        s.y = Math.max(
-            100,
-            Math.min(innerHeight - 100, s.y)
-        );
-
-        if (s.stage === "alive") {
-            chooseDestination(s);
-        }
-
-    });
-
+window.addEventListener("resize",()=>{
+  for(const s of cells){clampCellPosition(s);if(s.stage==="alive")chooseDestination(s)}
+  for(const v of viruses){v.x=clamp(v.x,25,innerWidth-25);v.y=clamp(v.y,25,innerHeight-25);v.element.style.left=v.x+"px";v.element.style.top=v.y+"px"}
+  for(const p of particles){p.x=clamp(p.x,0,innerWidth);p.y=clamp(p.y,0,innerHeight);p.element.style.left=p.x+"px";p.element.style.top=p.y+"px"}
 });
-
 updateMoney();
-
 requestAnimationFrame(animate);
-
 </script>
-
 </body>
 </html>
