@@ -48,6 +48,14 @@ body{width:100vw;height:100vh;overflow:hidden;background:#000;font-family:'Press
 #antibioticButton{width:100%;padding:12px 9px;background:#252525;border:2px solid #b66bce;color:#fff;text-align:center;cursor:pointer;font-family:inherit}
 #antibioticButton.disabled{opacity:.42;cursor:not-allowed}
 #antibioticInfo{font-size:7px;line-height:1.9;color:#c5a6d2;margin-top:7px;text-align:right}
+.extra-upgrade{width:100%;margin-top:8px;padding:11px 8px;background:#252525;border:2px solid #65b9c9;color:#fff;text-align:center;cursor:pointer;font-family:inherit}
+#bacteriaRebirthButton{border-color:#d6a64f} .extra-upgrade.disabled{opacity:.42;cursor:not-allowed}
+#controllerButton.active{background:#16414a;border-color:#8deaff}
+.bacterium.controller-selected{filter:drop-shadow(0 0 7px #fff) brightness(1.5)}
+#rebirthCounter{position:fixed;left:20px;top:45px;z-index:1000;color:#ffe28a;font-size:7px;text-shadow:1px 1px #333;line-height:2}
+#fullRebirthButton{position:fixed;left:20px;top:68px;z-index:1000;width:180px;padding:10px 8px;background:#050505;border:2px solid #777;color:#fff;text-align:center;font-family:inherit;cursor:pointer}
+#fullRebirthButton.hidden{display:none} #fullRebirthButton:disabled{background:#050505;color:#777;opacity:.85;cursor:not-allowed}
+#virusMoneyUpgrade{border-color:#65a8a8}
 .floating-cash{position:absolute;z-index:30;color:#ffe45c;font-size:9px;pointer-events:none;text-shadow:2px 2px #222;white-space:nowrap;animation:cashRise 1.1s ease-out forwards}
 @keyframes cashRise{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-35px)}}
 #buyPhage{border-color:#b65aab}
@@ -109,8 +117,8 @@ body{width:100vw;height:100vh;overflow:hidden;background:#000;font-family:'Press
 </style>
 </head>
 <body>
-<div id="money">$10</div>
-<div id="antibioticPanel"><button id="antibioticButton" class="disabled"><div class="upgrade-name">ANTIBIOTIC</div><div class="upgrade-info" id="antibioticButtonLabel">COST: $65</div></button><div id="antibioticInfo">CLEARS VIRUSES + 60s IMMUNITY</div></div>
+<div id="money">$10</div><div id="rebirthCounter"></div><button id="fullRebirthButton" class="hidden" disabled><div class="upgrade-name">FULL REBIRTH</div><div class="upgrade-info" id="fullRebirthInfo">???</div></button>
+<div id="antibioticPanel"><button id="antibioticButton" class="disabled"><div class="upgrade-name">ANTIBIOTIC</div><div class="upgrade-info" id="antibioticButtonLabel">COST: $65</div></button><div id="antibioticInfo">CLEARS VIRUSES + 60s IMMUNITY</div><button id="controllerButton" class="extra-upgrade disabled"><div class="upgrade-name">CONTROLLER</div><div class="upgrade-info" id="controllerLabel">???</div></button><button id="bacteriaRebirthButton" class="extra-upgrade disabled"><div class="upgrade-name">REBIRTH BACTERIA</div><div class="upgrade-info" id="bacteriaRebirthLabel">???</div></button></div>
 
 <div id="shop">
   <div class="shop-heading">CELLS</div>
@@ -118,8 +126,8 @@ body{width:100vw;height:100vh;overflow:hidden;background:#000;font-family:'Press
     <div class="shop-item disabled" id="buyBlueCell"><div class="shop-name" id="blueName">???</div><div class="shop-price">15$</div></div>
     <div class="shop-item" id="buyCell"><div class="shop-name">RED CELL</div><div class="shop-price">5$</div></div>
     <div class="shop-item disabled" id="buyGiantCell"><div class="shop-name" id="giantName">???</div><div class="shop-price">30$</div></div>
-    <div class="shop-item disabled" id="buyMuscleCell"><div class="shop-name" id="muscleName">???</div><div class="shop-price">65$</div></div>
-    <div class="shop-item disabled" id="buyChloroplast"><div class="shop-name" id="chloroplastName">???</div><div class="shop-price">85$</div></div>
+    <div class="shop-item disabled" id="buyMuscleCell"><div class="shop-name" id="muscleName">???</div><div class="shop-price">80$</div></div>
+    <div class="shop-item disabled" id="buyChloroplast"><div class="shop-name" id="chloroplastName">???</div><div class="shop-price">150$</div></div>
     <div class="shop-item disabled" id="buyWallCell"><div class="shop-name" id="wallName">???</div><div class="shop-price">75$</div></div>
     <div class="shop-item disabled" id="buyAmoeba"><div class="shop-name" id="amoebaName">???</div><div class="shop-price">500$</div></div>
   </div>
@@ -131,7 +139,7 @@ body{width:100vw;height:100vh;overflow:hidden;background:#000;font-family:'Press
   <div id="bacteriaShop">
     <div class="shop-item disabled" id="buyCocci"><div class="shop-name" id="cocciName">???</div><div class="shop-price" id="cocciPrice">12$</div></div>
     <div class="shop-item disabled" id="buyBacilli"><div class="shop-name" id="bacilliName">???</div><div class="shop-price" id="bacilliPrice">20$</div></div>
-    <div class="shop-item disabled" id="buyPhage"><div class="shop-name" id="phageName">???</div><div class="shop-price" id="phagePrice">80$</div></div>
+    <div class="shop-item disabled" id="buyPhage"><div class="shop-name" id="phageName">???</div><div class="shop-price" id="phagePrice">100$</div></div>
   </div>
 </div>
 
@@ -149,6 +157,7 @@ body{width:100vw;height:100vh;overflow:hidden;background:#000;font-family:'Press
     <div class="upgrade-name">EXTRA BACTERIA SLOT</div>
     <div class="upgrade-info" id="bacteriaSlotsInfo"></div>
   </div>
+  <div class="upgrade" id="virusMoneyUpgrade"><div class="upgrade-name">VIRUS MONEY</div><div class="upgrade-info" id="virusMoneyInfo"></div></div>
 </div>
 
 <div id="tooltip">
@@ -167,13 +176,21 @@ body{width:100vw;height:100vh;overflow:hidden;background:#000;font-family:'Press
 // Core state
 const cells=[],particles=[],viruses=[],virusGroups=[],bacteria=[],phages=[],phageShots=[];
 let money=10,blueUnlocked=false,giantUnlocked=false,muscleUnlocked=false,chloroplastUnlocked=false,wallUnlocked=false,amoebaUnlocked=false,cocciUnlocked=false,bacilliUnlocked=false,phageUnlocked=false;
+const vaccinated={red:false,blue:false,giant:false,muscle:false,chloroplast:false,wall:false,amoeba:false,cocci:false,bacilli:false,phage:false};
+let virusMoneyLevel=0,bacteriaRebirths=0,controllerOwned=false,controllerAssignMode=false,controllerSelectedBacterium=null;
+let fullRebirthCount=0,shopHover=null;
+const priceScale=()=>Math.pow(1.5,fullRebirthCount),powerScale=()=>Math.pow(2,fullRebirthCount);
+const cellBasePrices={red:5,blue:15,giant:30,muscle:65,chloroplast:85,wall:75,amoeba:500};
+const bacteriaBasePrices={cocci:12,bacilli:20,phage:80};
+function cellPrice(type){return Math.ceil(cellBasePrices[type]*priceScale()*(vaccinated[type]?3:1))}
+function bacteriaBasePrice(type){return Math.ceil(bacteriaBasePrices[type]*priceScale()*(vaccinated[type]?3:1))}
 let moneyUpgradeLevel=0,speedUpgradeLevel=0,moneyBoostValue=1,moneyBoostTotal=0;
 let bacteriaSlots=5,bacteriaSlotUpgradeCost=120,cocciPurchases=0,bacilliPurchases=0,phagePurchases=0;
 let antibioticCost=65,antibioticCooldown=0,immunityTimer=0;
 const wallGroups=[];
 let hoveredCell=null,hoveredBacterium=null;
 let virusSpawnTimer=0;
-const RED_PRICE=5,BLUE_PRICE=15,GIANT_PRICE=30,MUSCLE_PRICE=65,BLUE_UNLOCK=20,GIANT_UNLOCK=40,MUSCLE_UNLOCK=45,CHLOROPLAST_PRICE=85,WALL_PRICE=75,AMOEBA_PRICE=500;
+const RED_PRICE=5,BLUE_PRICE=15,GIANT_PRICE=30,MUSCLE_PRICE=65,BLUE_UNLOCK=20,GIANT_UNLOCK=40,MUSCLE_UNLOCK=80,CHLOROPLAST_PRICE=85,CHLOROPLAST_UNLOCK=150,WALL_PRICE=75,AMOEBA_PRICE=500,AMOEBA_UNLOCK=600,PHAGE_UNLOCK=100;
 const muscleCluster={x:null,y:null,startX:null,startY:null,targetX:null,targetY:null,elapsed:0,duration:8,retarget:0};
 const random=(a,b)=>a+Math.random()*(b-a);
 const randomInt=(a,b)=>Math.floor(random(a,b+1));
@@ -186,11 +203,11 @@ const tooltip=$("tooltip"),tipTitle=$("tip-title"),tipTier=$("tip-tier"),tipTime
 let tooltipCell=null,lastPointer={x:20,y:20};
 const virusTooltip=document.createElement("div");virusTooltip.id="virusTooltip";document.body.appendChild(virusTooltip);
 
-function moneyUpgradeCost(){return Math.ceil(12*Math.pow(1.7,moneyUpgradeLevel))}
-function speedUpgradeCost(){return 15*Math.pow(2,speedUpgradeLevel)}
-function cocciCost(){return Math.ceil(12*Math.pow(1.6,cocciPurchases))}
-function bacilliCost(){return Math.ceil(20*Math.pow(1.6,bacilliPurchases))}
-function phageCost(){return Math.ceil(80*Math.pow(1.6,phagePurchases))}
+function moneyUpgradeCost(){return Math.ceil(12*Math.pow(1.7,moneyUpgradeLevel)*priceScale())}
+function speedUpgradeCost(){return Math.ceil(15*Math.pow(2,speedUpgradeLevel)*priceScale())}
+function cocciCost(){return Math.ceil(bacteriaBasePrice("cocci")*Math.pow(1.6,cocciPurchases))}
+function bacilliCost(){return Math.ceil(bacteriaBasePrice("bacilli")*Math.pow(1.6,bacilliPurchases))}
+function phageCost(){return Math.ceil(bacteriaBasePrice("phage")*Math.pow(1.6,phagePurchases))}
 function countBacteriaSlots(){
   const groups=new Set();let total=0;
   for(const b of bacteria){if(!b.alive)continue;if(b.type==="cocci"){if(!groups.has(b.group)){groups.add(b.group);total++}}else total++}
@@ -199,32 +216,36 @@ function countBacteriaSlots(){
 }
 
 function updateMoney(){
-  if(money>=BLUE_UNLOCK)blueUnlocked=true;
-  if(money>=GIANT_UNLOCK)giantUnlocked=true;
-  if(money>=MUSCLE_UNLOCK)muscleUnlocked=true;
-  if(money>=CHLOROPLAST_PRICE)chloroplastUnlocked=true;
-  if(money>=WALL_PRICE)wallUnlocked=true;
-  if(money>=AMOEBA_PRICE)amoebaUnlocked=true;
-  if(money>=80)phageUnlocked=true;
+  if(money>=BLUE_UNLOCK*priceScale())blueUnlocked=true;
+  if(money>=GIANT_UNLOCK*priceScale())giantUnlocked=true;
+  if(money>=MUSCLE_UNLOCK*priceScale())muscleUnlocked=true;
+  if(money>=CHLOROPLAST_UNLOCK*priceScale())chloroplastUnlocked=true;
+  if(money>=WALL_PRICE*priceScale())wallUnlocked=true;
+  if(money>=AMOEBA_UNLOCK*priceScale())amoebaUnlocked=true;
+  if(money>=PHAGE_UNLOCK*priceScale())phageUnlocked=true;
   if(blueUnlocked&&!updateMoney._blueRewarded){moneyBoostValue+=2;updateMoney._blueRewarded=true}
   if(giantUnlocked&&!updateMoney._giantRewarded){moneyBoostValue+=2;updateMoney._giantRewarded=true}
   money=Math.max(0,Math.round(money));
   moneyDisplay.textContent="$"+money;
-  buyButton.classList.toggle("disabled",money<RED_PRICE);
-  buyBlueButton.classList.toggle("disabled",!blueUnlocked||money<BLUE_PRICE);
-  buyBlueButton.querySelector(".shop-price").textContent=BLUE_PRICE+"$";
-  buyGiantButton.classList.toggle("disabled",!giantUnlocked||money<GIANT_PRICE);
-  buyGiantButton.querySelector(".shop-price").textContent=GIANT_PRICE+"$";
-  $("buyMuscleCell").classList.toggle("disabled",!muscleUnlocked||money<MUSCLE_PRICE);
-  $("buyMuscleCell").querySelector(".shop-price").textContent=MUSCLE_PRICE+"$";
+  buyButton.classList.toggle("disabled",money<cellPrice("red"));
+  buyButton.querySelector(".shop-price").textContent=cellPrice("red")+"$";
+  buyBlueButton.classList.toggle("disabled",!blueUnlocked||money<cellPrice("blue"));
+  buyBlueButton.querySelector(".shop-price").textContent=cellPrice("blue")+"$";
+  buyGiantButton.classList.toggle("disabled",!giantUnlocked||money<cellPrice("giant"));
+  buyGiantButton.querySelector(".shop-price").textContent=cellPrice("giant")+"$";
+  $("buyMuscleCell").classList.toggle("disabled",!muscleUnlocked||money<cellPrice("muscle"));
+  $("buyMuscleCell").querySelector(".shop-price").textContent=cellPrice("muscle")+"$";
   $("muscleName").textContent=muscleUnlocked?"MUSCLE CELL":"???";
-  $("buyChloroplast").classList.toggle("disabled",!chloroplastUnlocked||money<CHLOROPLAST_PRICE);
+  $("buyChloroplast").classList.toggle("disabled",!chloroplastUnlocked||money<cellPrice("chloroplast"));
+  $("buyChloroplast").querySelector(".shop-price").textContent=cellPrice("chloroplast")+"$";
   $("chloroplastName").textContent=chloroplastUnlocked?"CHLOROPLAST":"???";
-  $("buyWallCell").classList.toggle("disabled",!wallUnlocked||money<WALL_PRICE);
+  $("buyWallCell").classList.toggle("disabled",!wallUnlocked||money<cellPrice("wall"));
+  $("buyWallCell").querySelector(".shop-price").textContent=cellPrice("wall")+"$";
   $("wallName").textContent=wallUnlocked?"WALL CELL":"???";
-  $("buyAmoeba").classList.toggle("disabled",!amoebaUnlocked||money<AMOEBA_PRICE);
+  $("buyAmoeba").classList.toggle("disabled",!amoebaUnlocked||money<cellPrice("amoeba"));
+  $("buyAmoeba").querySelector(".shop-price").textContent=cellPrice("amoeba")+"$";
   $("amoebaName").textContent=amoebaUnlocked?"AMOEBA":"???";
-  cocciUnlocked=cocciUnlocked||money>=12;bacilliUnlocked=bacilliUnlocked||money>=20;phageUnlocked=phageUnlocked||money>=80;
+  cocciUnlocked=cocciUnlocked||money>=12*priceScale();bacilliUnlocked=bacilliUnlocked||money>=20*priceScale();phageUnlocked=phageUnlocked||money>=PHAGE_UNLOCK*priceScale();
   const used=countBacteriaSlots(),full=used>=bacteriaSlots;
   $("buyCocci").classList.toggle("disabled",!cocciUnlocked||money<cocciCost()||full);
   $("buyBacilli").classList.toggle("disabled",!bacilliUnlocked||money<bacilliCost()||full);
@@ -240,6 +261,8 @@ function updateMoney(){
   $("giantName").textContent=giantUnlocked?"GIANT CELL":"???";
   updateUpgradeUI();
   updateAntibioticUI();
+  updateSpecialUpgradeUI();
+  for(const [type,id] of Object.entries(vaccineButtons)){const item=$(id);if(item){const name=item.querySelector(".shop-name");if(name&&vaccinated[type]&&!name.textContent.includes(" ✓"))name.textContent+=" ✓"}}
 }
 function addMoney(n){money=Math.max(0,Math.round(money+ n));updateMoney()}
 function updateAntibioticUI(){
@@ -250,7 +273,7 @@ function updateAntibioticUI(){
 }
 function useAntibiotic(){
   if(money<antibioticCost||antibioticCooldown>0||immunityTimer>0)return;
-  money-=antibioticCost;antibioticCost=Math.ceil(antibioticCost*1.65);immunityTimer=60;antibioticCooldown=150;
+  money-=antibioticCost;antibioticCost=Math.ceil(antibioticCost*1.65*priceScale());immunityTimer=60;antibioticCooldown=150;
   for(const v of [...viruses])destroyVirus(v);
   // Bacteria are somewhat more vulnerable than cells, but both effects remain uncommon.
   for(const b of [...bacteria].filter(q=>q.alive))if(Math.random()<.28)killBacterium(b);
@@ -268,22 +291,85 @@ function useAntibiotic(){
   updateMoney();
 }
 $("antibioticButton").addEventListener("click",useAntibiotic);
+function liveBacteriaCount(){return bacteria.filter(b=>b.alive).length}
+function allVaccinated(){return Object.values(vaccinated).every(Boolean)}
+function updateSpecialUpgradeUI(){
+  const cb=$("controllerButton"),rb=$("bacteriaRebirthButton"),fb=$("fullRebirthButton");
+  cb.classList.toggle("disabled",(!controllerOwned&&money<500*priceScale()));
+  cb.classList.toggle("active",controllerAssignMode);
+  $("controllerLabel").textContent=controllerOwned?(controllerAssignMode?(controllerSelectedBacterium?"NOW CLICK A CELL":"SELECT A BACTERIUM") :"OWNED — CLICK TO ASSIGN"):(money>=500*priceScale()?"BUY ONCE — $"+Math.ceil(500*priceScale()):"???");
+  const canRebirth=bacteriaRebirths<5&&liveBacteriaCount()>=6&&money>=Math.ceil(250*priceScale());
+  rb.classList.toggle("disabled",!canRebirth);
+  $("bacteriaRebirthLabel").textContent=bacteriaRebirths>=5?"MAXED — 5/5":(liveBacteriaCount()<6||money<Math.ceil(250*priceScale())?"???": "6 BACTERIA + $"+Math.ceil(250*priceScale())+" | "+bacteriaRebirths+"/5");
+  const cellVax=Object.keys(vaccinated).filter(k=>["red","blue","giant","muscle","chloroplast","wall","amoeba"].includes(k)&&vaccinated[k]).length;
+  fb.classList.toggle("hidden",cellVax<4);
+  fb.disabled=!allVaccinated()||money<Math.ceil(1000*priceScale());
+  $("fullRebirthInfo").textContent=allVaccinated()?(money>=Math.ceil(1000*priceScale())?"REBIRTH — $"+Math.ceil(1000*priceScale()):"COST: $"+Math.ceil(1000*priceScale())):"???";
+  $("rebirthCounter").textContent=(fullRebirthCount||bacteriaRebirths)?"FULL REBIRTHS: "+fullRebirthCount+" | BACTERIA REBIRTHS: "+bacteriaRebirths+"/5":"";
+  const vm=$("virusMoneyUpgrade"),vc=virusMoneyLevel<5?Math.ceil(25*Math.pow(2,virusMoneyLevel)*priceScale()):0;
+  vm.classList.toggle("disabled",virusMoneyLevel>=5||money<vc);
+  $("virusMoneyInfo").textContent=virusMoneyLevel>=5?"MAXED — $"+(2*Math.pow(2,4)*powerScale())+" PER VIRUS":(virusMoneyLevel===0?(money<vc?"???":"UNLOCK +$2 PER VIRUS | COST: $"+vc):"+$"+(2*Math.pow(2,virusMoneyLevel-1)*powerScale())+" PER VIRUS | COST: $"+vc)+" | "+virusMoneyLevel+"/5";
+}
+function resetControllerMode(){if(controllerSelectedBacterium)controllerSelectedBacterium.element.classList.remove("controller-selected");controllerSelectedBacterium=null;controllerAssignMode=false;updateSpecialUpgradeUI()}
+$("controllerButton").addEventListener("click",()=>{
+  if(!controllerOwned){const cost=Math.ceil(500*priceScale());if(money<cost)return;money-=cost;controllerOwned=true;}
+  controllerAssignMode=!controllerAssignMode;if(!controllerAssignMode)resetControllerMode();else updateSpecialUpgradeUI();updateMoney();
+});
+$("bacteriaRebirthButton").addEventListener("click",()=>{
+  const cost=Math.ceil(250*priceScale());if(bacteriaRebirths>=5||liveBacteriaCount()<6||money<cost)return;
+  money-=cost;bacteriaRebirths++;
+  for(const b of [...bacteria])if(b.alive)killBacterium(b);
+  const phageBoost=1.5;for(const p of phages)if(p.alive){p.maxHealth*=phageBoost;p.health*=phageBoost;}
+  for(const c of cells)if(c.stage==="alive"&&c.bacilli)c.bacilli.clear();
+  createParticles(innerWidth/2,innerHeight/2,"spawn",55,"purple");createParticles(innerWidth/2,innerHeight/2,"death",30,"yellow");
+  updateMoney();
+});
+$("fullRebirthButton").addEventListener("click",()=>{
+  const cost=Math.ceil(1000*priceScale());if(!allVaccinated()||money<cost)return;
+  for(const arr of [cells,bacteria,phages,viruses,virusGroups,phageShots,particles])for(const q of [...arr]){if(q.element)q.element.remove();if(q.feedBar)q.feedBar.remove();}
+  cells.length=0;bacteria.length=0;phages.length=0;viruses.length=0;virusGroups.length=0;phageShots.length=0;particles.length=0;wallGroups.length=0;
+  fullRebirthCount++;money=20;moneyUpgradeLevel=0;speedUpgradeLevel=0;moneyBoostValue=1;moneyBoostTotal=0;
+  bacteriaSlots=5;bacteriaSlotUpgradeCost=120;cocciPurchases=0;bacilliPurchases=0;phagePurchases=0;antibioticCost=Math.ceil(65*priceScale());antibioticCooldown=0;immunityTimer=0;
+  virusMoneyLevel=0;bacteriaRebirths=0;controllerOwned=false;updateMoney._blueRewarded=false;updateMoney._giantRewarded=false;resetControllerMode();
+  for(const k of Object.keys(vaccinated))vaccinated[k]=false;
+  blueUnlocked=false;giantUnlocked=false;muscleUnlocked=false;chloroplastUnlocked=false;wallUnlocked=false;amoebaUnlocked=false;cocciUnlocked=false;bacilliUnlocked=false;phageUnlocked=false;
+  updateMoney();
+  const cx=innerWidth/2,cy=innerHeight/2;createParticles(cx,cy,"spawn",150,"purple");createParticles(cx,cy,"death",100,"yellow");createParticles(cx,cy,"spawn",90,"green");
+  setTimeout(()=>{createParticles(cx,cy,"spawn",80,"blue")},180);
+});
+$("virusMoneyUpgrade").addEventListener("click",()=>{
+  if(virusMoneyLevel>=5)return;const cost=Math.ceil(25*Math.pow(2,virusMoneyLevel)*priceScale());if(money<cost)return;
+  money-=cost;virusMoneyLevel++;createParticles(lastPointer.x,lastPointer.y,"spawn",18,"green");updateMoney();
+});
+function vaccinateType(type,button){
+  if(vaccinated[type])return;
+  const bacteriaType=["cocci","bacilli","phage"].includes(type);
+  const cost=Math.ceil((bacteriaType?bacteriaBasePrices[type]:cellBasePrices[type])*5*priceScale());if(money<cost)return;
+  money-=cost;vaccinated[type]=true;
+  const r=button.getBoundingClientRect();createParticles(r.left+r.width/2,r.top+r.height/2,"spawn",32,bacteriaType?"blue":"green");
+  createParticles(r.left+r.width/2,r.top+r.height/2,"death",12,"yellow");updateMoney();
+}
+const vaccineButtons={red:"buyCell",blue:"buyBlueCell",giant:"buyGiantCell",muscle:"buyMuscleCell",chloroplast:"buyChloroplast",wall:"buyWallCell",amoeba:"buyAmoeba",cocci:"buyCocci",bacilli:"buyBacilli",phage:"buyPhage"};
+for(const [type,id] of Object.entries(vaccineButtons)){$(id).addEventListener("mouseenter",()=>shopHover={type,button:$(id)});$(id).addEventListener("mouseleave",()=>{if(shopHover?.button===$(id))shopHover=null})}
+document.addEventListener("keydown",e=>{if(e.key.toLowerCase()==="v"&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&shopHover){const tag=document.activeElement?.tagName;if(tag!=="INPUT"&&tag!=="TEXTAREA")vaccinateType(shopHover.type,shopHover.button)}});
+
 function updateUpgradeUI(){
   const mc=moneyUpgradeCost(),sc=speedUpgradeCost();
   $("moneyUpgradeInfo").textContent="+$"+moneyBoostValue+" POP REWARD | COST: $"+mc;
   $("speedUpgradeInfo").textContent="-"+(speedUpgradeLevel+1)+"s SPLIT TIME | COST: $"+sc;
   $("moneyUpgrade").classList.toggle("disabled",money<mc);
   $("speedUpgrade").classList.toggle("disabled",money<sc);
-  $("bacteriaSlotsInfo").textContent="CAPACITY +1 | COST: $"+bacteriaSlotUpgradeCost;
-  $("bacteriaSlotsUpgrade").classList.toggle("disabled",money<bacteriaSlotUpgradeCost);
+  const slotCost=Math.ceil(bacteriaSlotUpgradeCost*priceScale());
+  $("bacteriaSlotsInfo").textContent="CAPACITY +1 | COST: $"+slotCost;
+  $("bacteriaSlotsUpgrade").classList.toggle("disabled",money<slotCost);
 }
 $("moneyUpgrade").addEventListener("click",()=>{
   const cost=moneyUpgradeCost();if(money<cost)return;
   money-=cost;moneyUpgradeLevel++;moneyBoostTotal+=moneyBoostValue;updateMoney();
 });
 $("bacteriaSlotsUpgrade").addEventListener("click",()=>{
-  if(money<bacteriaSlotUpgradeCost)return;
-  money-=bacteriaSlotUpgradeCost;bacteriaSlots++;bacteriaSlotUpgradeCost=Math.ceil(bacteriaSlotUpgradeCost*2);updateMoney();
+  const cost=Math.ceil(bacteriaSlotUpgradeCost*priceScale());if(money<cost)return;
+  money-=cost;bacteriaSlots++;bacteriaSlotUpgradeCost=Math.ceil(bacteriaSlotUpgradeCost*2);updateMoney();
 });
 $("speedUpgrade").addEventListener("click",()=>{
   const cost=speedUpgradeCost();if(money<cost)return;
@@ -323,7 +409,7 @@ function updateTooltip(s){
   tipExtra.textContent=s.type==="amoeba"?"":s.type==="muscle"?"SPLIT REWARD: $5-$15":s.type==="chloroplast"?"PASSIVE INCOME: $1-$5":"";
   tipStatus.className="tooltip-status"+(s.type==="blue"?" blue":s.type==="giant"?" giant":"");
   if(s.canPop){
-    tipStatus.textContent=s.type==="blue"?"POPPABLE +$2-$12":s.type==="giant"?"POPPABLE +$10-$40":s.type==="muscle"?"POPPABLE +$5-$45":s.type==="chloroplast"?"POPPABLE +$10":s.type==="amoeba"?"POPPABLE +$10-$40":s.type==="wall"?"POPPABLE +$10-$30":"POPPABLE +$2-$5";
+    tipStatus.textContent=s.type==="blue"?"POPPABLE +$2-$12":s.type==="giant"?"POPPABLE +$10-$40":s.type==="muscle"?"POPPABLE +$5-$45":s.type==="chloroplast"?"POPPABLE +$10":s.type==="amoeba"?"POPPABLE +$10-$40":s.type==="wall"?"POPPABLE +$5-$15":"POPPABLE +$2-$5";
   }else if(s.infected)tipStatus.textContent="INFECTED";
   else tipStatus.textContent="";
 }
@@ -368,7 +454,7 @@ function createParticles(x,y,kind,count,color="red"){
 
 function countLivingBlue(){return cells.filter(s=>s.type==="blue"&&s.stage==="alive").length}
 function effectiveSplitTime(base){
-  return Math.max(4,base-speedUpgradeLevel);
+  return Math.max(4,(base-speedUpgradeLevel)/powerScale());
 }
 
 function createCell(x,y,size=1,generation=0,type="red",purchaseCost=null){
@@ -381,11 +467,11 @@ function createCell(x,y,size=1,generation=0,type="red",purchaseCost=null){
     isMuscle?300:isChloroplast?300:isAmoeba?120:
     isGiant?random(90,135):
     isBlue?random(20,35):random(30,45);
-  const maxHealth=(isAmoeba?120:isMuscle?40:isChloroplast?24:isWall?30:isGiant?60:10)/Math.pow(2,generation);
+  const maxHealth=((isAmoeba?120:isMuscle?40:isChloroplast?24:isWall?30:isGiant?60:10)*powerScale())/Math.pow(2,generation);
   const visualSize=115*size*(isGiant?3:isAmoeba?3.35:1)*(isBlue?.84:1);
   const s={
     element:el,x,y,startX:x,startY:y,targetX:x,targetY:y,
-    size,visualSize,generation,type,purchaseCost:purchaseCost??(type==="blue"?BLUE_PRICE:type==="giant"?GIANT_PRICE:type==="muscle"?MUSCLE_PRICE:type==="chloroplast"?CHLOROPLAST_PRICE:type==="wall"?WALL_PRICE:RED_PRICE),elapsed:0,duration:isGiant?random(18,27):random(7,13),
+    size,visualSize,generation,type,purchaseCost:purchaseCost??cellPrice(type),elapsed:0,duration:isGiant?random(18,27):random(7,13),
     wait:random(.1,1),rotation:random(0,360),
     rotationSpeed:(isGiant?random(2,5):random(7,14))*(Math.random()<.5?-1:1),
     phase:random(0,100),speed:isGiant?random(.18,.32):random(.65,1.15),
@@ -413,10 +499,19 @@ function createCell(x,y,size=1,generation=0,type="red",purchaseCost=null){
     s.hovered=true;hoveredCell=s;showTooltip(s);
   });
   el.addEventListener("mouseleave",()=>{s.hovered=false;if(hoveredCell===s)hoveredCell=null;hideTooltip(s)});
-  el.addEventListener("click",()=>{
+  el.addEventListener("click",e=>{
+    if(controllerOwned&&controllerAssignMode&&controllerSelectedBacterium&&s.stage==="alive"){
+      e.stopPropagation();const b=controllerSelectedBacterium;
+      if(b.type==="cocci"){b.group.targetCell=s;b.group.centerX=b.x;b.group.centerY=b.y;b.group.chooseTimer=8;}
+      else assignBacillus(b,s);
+      createParticles(s.x,s.y,"spawn",14,b.type==="cocci"?"yellow":"blue");resetControllerMode();return;
+    }
     if(!s.canPop||s.stage!=="alive")return;
-    const baseReward=s.type==="blue"?randomInt(2,12):s.type==="giant"?randomInt(10,40):s.type==="muscle"?randomInt(5,45):s.type==="chloroplast"?10:s.type==="wall"?randomInt(10,30):s.type==="amoeba"?randomInt(10,40):randomInt(2,5);
-    addMoney(baseReward+moneyBoostTotal+(s.cocciMoneyBonus||0));
+    const baseReward=s.type==="blue"?randomInt(2,12):s.type==="giant"?randomInt(10,40):s.type==="muscle"?randomInt(5,45):s.type==="chloroplast"?10:s.type==="wall"?randomInt(5,15):s.type==="amoeba"?randomInt(10,40):randomInt(2,5);
+    const rewardRanges={red:[2,5],blue:[2,12],giant:[10,40],muscle:[5,45],chloroplast:[10,10],wall:[5,15],amoeba:[10,40]};
+    const range=rewardRanges[s.type]||[2,5];
+    const vaccinatedReward=vaccinated[s.type]?randomInt(Math.max(1,Math.floor(range[0]/2)),range[1]*5):baseReward;
+    addMoney(Math.round((vaccinatedReward+moneyBoostTotal+(s.cocciMoneyBonus||0))*powerScale()*(s.popMultiplier||1)));
     createParticles(s.x,s.y,"death",28,s.type==="chloroplast"?"green":s.type==="giant"||s.type==="muscle"||s.type==="wall"?"yellow":s.type==="blue"?"blue":"red");
     hideTooltip(s);s.stage="dead";el.remove();
   });
@@ -439,8 +534,8 @@ function chooseDestination(s){
   s.targetX=random(margin,Math.max(margin,innerWidth-margin));
   s.targetY=random(margin,Math.max(margin,innerHeight-margin));
   s.elapsed=0;
-  s.duration=s.type==="giant"?random(18,27):
-    s.type==="blue"&&countLivingBlue()>1?random(5,9):random(7,13);
+  s.duration=(s.type==="giant"?random(18,27):
+    s.type==="blue"&&countLivingBlue()>1?random(5,9):random(7,13))/powerScale();
 }
 function updateMovement(s,dt){
   if(s.wait>0){s.wait=Math.max(0,s.wait-dt);return}
@@ -546,8 +641,8 @@ function splitCell(s){
   const x=s.x,y=s.y,type=s.type,g=s.generation+1;
   s.stage="dead";hideTooltip(s);
   createParticles(x,y,"death",30,type==="chloroplast"?"green":type==="giant"||type==="muscle"||type==="wall"?"yellow":type==="blue"?"blue":"red");
-  if(type==="muscle")addMoney(randomInt(5,15)+moneyBoostTotal);
-  if(type==="chloroplast")addMoney(10+moneyBoostTotal);
+  if(type==="muscle")addMoney(Math.round((randomInt(5,15)+moneyBoostTotal)*powerScale()));
+  if(type==="chloroplast")addMoney(Math.round((10+moneyBoostTotal)*powerScale()));
   // Giant cells sometimes produce a burst of five offspring; otherwise two.
   const childCount=type==="giant"&&Math.random()<.35?5:type==="wall"?(Math.random()<.5?3:2):2;
   const childSize=s.size*.67;
@@ -556,6 +651,7 @@ function splitCell(s){
     const angle=(Math.PI*2*i)/childCount+(childCount===2?0:random(-.12,.12));
     const distance=(type==="giant"?s.visualSize*.42:48*s.size);
     const child=createCell(x+Math.cos(angle)*distance,y+Math.sin(angle)*distance+random(-8,8),childSize,g,type,s.purchaseCost);
+    child.popMultiplier=(type==="giant"&&childCount===5)?0.5:(s.popMultiplier||1);
     if(type==="wall")child.wallGroup=s.wallGroup;else chooseDestination(child);children.push(child);
   }
   // Bacilli do not multiply: each one is reassigned to a random living cell.
@@ -573,12 +669,13 @@ function makeBacterium(type,x,y,group=null){
   const b={type,element:el,x,y,startX:x,startY:y,targetX:x,targetY:y,elapsed:0,
     duration:type==="cocci"?random(7,11):random(5,9),wait:random(0,1),
     angle:random(0,Math.PI*2),orbitSpeed:random(.35,1.05)*(Math.random()<.5?-1:1),phase:random(0,6),rotation:type==="bacilli"?0:random(0,360),rotationTarget:0,
-    group,health:(type==="bacilli"?12:8)*1.2,maxHealth:(type==="bacilli"?12:8)*1.2,
+    group,health:(type==="bacilli"?12:8)*1.2*powerScale()*(1+bacteriaRebirths*.22)*(vaccinated[type]?2:1),maxHealth:(type==="bacilli"?12:8)*1.2*powerScale()*(1+bacteriaRebirths*.22)*(vaccinated[type]?2:1),
     targetCell:null,chooseTimer:type==="cocci"?10:0,pulse:0,alive:true,purchaseCost:group?.purchaseCost??(type==="cocci"?cocciCost():bacilliCost()),attackTimer:0,idleElapsed:0,idleDuration:random(3,6),idleTargetX:x+random(-100,100),idleTargetY:y+random(-100,100)};
   const size=type==="cocci"?31:43;
   el.style.width=size+"px";el.style.height=size+"px";
   el.style.left=x+"px";el.style.top=y+"px";
   document.body.appendChild(el);
+  el.addEventListener("click",e=>{if(controllerOwned&&controllerAssignMode&&b.alive){e.stopPropagation();if(controllerSelectedBacterium)controllerSelectedBacterium.element.classList.remove("controller-selected");controllerSelectedBacterium=b;el.classList.add("controller-selected");updateSpecialUpgradeUI()}});
   el.addEventListener("mouseenter",()=>{hoveredBacterium=b;showBacteriumTooltip(b)});
   el.addEventListener("mouseleave",()=>{if(hoveredBacterium===b)hoveredBacterium=null;hideTooltip(b)});
   bacteria.push(b);return b;
@@ -601,18 +698,26 @@ function killBacterium(b){
 }
 function assignBacillus(b,cell){
   if(b.targetCell&&b.targetCell.bacilli)b.targetCell.bacilli.delete(b);
+  if(cell&&bacteriaRebirths>0&&cell.bacilli&&[...cell.bacilli].filter(q=>q.alive&&q!==b).length>=3){const options=livingCells().filter(c=>c!==cell&&(!c.bacilli||[...c.bacilli].filter(q=>q.alive).length<3));cell=options.sort((a,z)=>(a.bacilli?.size||0)-(z.bacilli?.size||0))[0]||null;}
   b.targetCell=cell;if(cell){if(!cell.bacilli)cell.bacilli=new Set();cell.bacilli.add(b)}
 }
 function chooseBacillusTarget(b){
-  const choices=livingCells();if(!choices.length){assignBacillus(b,null);return}
+  let choices=livingCells();if(!choices.length){assignBacillus(b,null);return}
+  if(bacteriaRebirths>0){
+    choices=choices.map(c=>({cell:c,count:c.bacilli?[...c.bacilli].filter(q=>q.alive&&q!==b).length:0})).filter(q=>q.count<3);
+    if(!choices.length){assignBacillus(b,null);return}
+    const least=Math.min(...choices.map(q=>q.count));choices=choices.filter(q=>q.count===least).map(q=>q.cell);
+  }
   assignBacillus(b,choices[randomInt(0,choices.length-1)]);
 }
 function chooseCocciBuff(b){
   const choices=livingCells();if(!choices.length){b.group.targetCell=null;return;}
   const c=choices[randomInt(0,choices.length-1)];b.group.targetCell=c;
-  c.cocciMoneyBonus=(c.cocciMoneyBonus||0)+1.2;
-  c.cocciSpeedBonus=(c.cocciSpeedBonus||0)+2.4;
-  c.reproductionTime=Math.max(c.age+3,c.reproductionTime-2.4);
+  const strength=1+bacteriaRebirths*.45;
+  c.cocciMoneyBonus=(c.cocciMoneyBonus||0)+1.2*strength;
+  c.cocciSpeedBonus=(c.cocciSpeedBonus||0)+2.4*strength;
+  c.cocciBuffTimer=Math.max(c.cocciBuffTimer||0,18+bacteriaRebirths*12);
+  c.reproductionTime=Math.max(c.age+3,c.reproductionTime-2.4*strength);
   createParticles(c.x,c.y,"spawn",8,"yellow");
 }
 function moveBacterium(b,tx,ty,dt,speed){
@@ -626,8 +731,9 @@ function updateBacteria(dt,now){
     if(b.type==="cocci"){
       const leader=b.group.find(q=>q.alive);
       if(b===leader){
+        if(bacteriaRebirths>0){b.group.splitTimer=(b.group.splitTimer??24)-dt;if(b.group.splitTimer<=0&&b.group.filter(q=>q.alive).length<(b.group.maxMembers||8)){b.group.splitTimer=Math.max(8,24-bacteriaRebirths*2);const a=random(0,Math.PI*2),child=makeBacterium("cocci",b.group.centerX+Math.cos(a)*22,b.group.centerY+Math.sin(a)*22,b.group);b.group.push(child);createParticles(child.x,child.y,"spawn",9,"yellow")}}
         b.group.chooseTimer-=dt;
-        if(b.group.chooseTimer<=0){b.group.chooseTimer=10;chooseCocciBuff(b)}
+        if(b.group.chooseTimer<=0){b.group.chooseTimer=Math.max(4,10-bacteriaRebirths);chooseCocciBuff(b)}
         const target=b.group.targetCell;
         if(target&&target.stage==="alive"){
           const dx=target.x-b.group.centerX,dy=target.y-b.group.centerY,d=Math.hypot(dx,dy)||1;
@@ -686,8 +792,8 @@ function updateBacteria(dt,now){
   for(let i=bacteria.length-1;i>=0;i--)if(!bacteria[i].alive)bacteria.splice(i,1);
 }
 function purchaseCocci(){
-  if(!cocciUnlocked||money<cocciCost()||countBacteriaSlots()>=bacteriaSlots)return;const cost=cocciCost();money-=cost;cocciPurchases++;updateMoney();const center=randomPosition(),group=[];group.purchaseCost=cost;group.chooseTimer=10;group.centerX=center.x;group.centerY=center.y;group.targetCell=null;group.moveSpeed=38*1.2;
-  for(let i=0;i<3;i++){const a=i*2.094,p={x:center.x+Math.cos(a)*15,y:center.y+Math.sin(a)*15};const b=makeBacterium("cocci",p.x,p.y,group);group.push(b);createParticles(b.x,b.y,"spawn",8,"yellow")}
+  if(!cocciUnlocked||money<cocciCost()||countBacteriaSlots()>=bacteriaSlots)return;const cost=cocciCost();money-=cost;cocciPurchases++;updateMoney();const center=randomPosition(),group=[];group.purchaseCost=cost;group.chooseTimer=10;group.centerX=center.x;group.centerY=center.y;group.targetCell=null;group.moveSpeed=38*1.2;group.splitTimer=24;group.maxMembers=5+bacteriaRebirths*2;
+  for(let i=0;i<(bacteriaRebirths>0?5:3);i++){const a=i*(Math.PI*2)/(bacteriaRebirths>0?5:3),p={x:center.x+Math.cos(a)*15,y:center.y+Math.sin(a)*15};const b=makeBacterium("cocci",p.x,p.y,group);group.push(b);createParticles(b.x,b.y,"spawn",8,"yellow")}
 }
 function purchaseBacilli(){
   if(!bacilliUnlocked||money<bacilliCost()||countBacteriaSlots()>=bacteriaSlots)return;const cost=bacilliCost();money-=cost;bacilliPurchases++;updateMoney();const p=randomPosition(),b=makeBacterium("bacilli",p.x,p.y,{purchaseCost:cost});chooseBacillusTarget(b);createParticles(b.x,b.y,"spawn",12,"blue");
@@ -698,7 +804,7 @@ $("buyBacilli").addEventListener("click",purchaseBacilli);
 // Bacteria can be sold with S while hovered. Cells themselves are not sellable.
 function sellBacterium(b){
   if(!b||!b.alive)return;
-  const refund=Math.round(b.purchaseCost*.5);
+  const refund=vaccinated[b.type]?randomInt(Math.max(1,Math.floor(b.purchaseCost/4)),Math.max(1,b.purchaseCost*5)):Math.round(b.purchaseCost*.5);
   if(b.type==="cocci"){
     const group=b.group;let removed=false;
     for(const member of [...group]){if(member.alive){member.alive=false;member.element.remove();createParticles(member.x,member.y,"death",10,"yellow");removed=true;}}
@@ -731,14 +837,13 @@ debugMenu.addEventListener("click",e=>{if(e.target===debugMenu)closeDebugMenu()}
 
 // Purchases
 buyButton.addEventListener("click",()=>{
-  if(money<RED_PRICE)return;
-  money-=RED_PRICE;updateMoney();
-  const p=randomPosition(),s=createCell(p.x,p.y,random(.95,1.08),0,"red",RED_PRICE);
+  const price=cellPrice("red");if(money<price)return;
+  money-=price;updateMoney();
+  const p=randomPosition(),s=createCell(p.x,p.y,random(.95,1.08),0,"red",price);
   createParticles(s.x,s.y,"spawn",22,"red");chooseDestination(s);
 });
 buyBlueButton.addEventListener("click",()=>{
-  if(!blueUnlocked||money<BLUE_PRICE)return;
-  const price=BLUE_PRICE;money-=price;updateMoney();
+  const price=cellPrice("blue");if(!blueUnlocked||money<price)return;money-=price;updateMoney();
   const r=Math.random(),amount=r<.05?3:r<.35?2:1,center=randomPosition();
   for(let i=0;i<amount;i++){
     const angle=(Math.PI*2*i)/amount+random(-.12,.12),radius=amount===1?0:58;
@@ -748,30 +853,30 @@ buyBlueButton.addEventListener("click",()=>{
   }
 });
 buyGiantButton.addEventListener("click",()=>{
-  if(!giantUnlocked||money<GIANT_PRICE)return;const price=GIANT_PRICE;
+  const price=cellPrice("giant");if(!giantUnlocked||money<price)return;
   money-=price;updateMoney();
   const p=randomPosition(),s=createCell(p.x,p.y,1,0,"giant",price);
   createParticles(s.x,s.y,"spawn",30,"yellow");chooseDestination(s);
 });
 $("buyMuscleCell").addEventListener("click",()=>{
-  if(!muscleUnlocked||money<MUSCLE_PRICE)return;const price=MUSCLE_PRICE;
+  const price=cellPrice("muscle");if(!muscleUnlocked||money<price)return;
   money-=price;updateMoney();
   const p=randomPosition(),s=createCell(p.x,p.y,1,0,"muscle",price);
   createParticles(s.x,s.y,"spawn",24,"yellow");chooseDestination(s);
 });
 $("buyChloroplast").addEventListener("click",()=>{
-  if(!chloroplastUnlocked||money<CHLOROPLAST_PRICE)return;
-  money-=CHLOROPLAST_PRICE;updateMoney();const p=randomPosition(),s=createCell(p.x,p.y,1,0,"chloroplast",CHLOROPLAST_PRICE);createParticles(s.x,s.y,"spawn",24,"green");chooseDestination(s);
+  const price=cellPrice("chloroplast");if(!chloroplastUnlocked||money<price)return;
+  money-=price;updateMoney();const p=randomPosition(),s=createCell(p.x,p.y,1,0,"chloroplast",price);createParticles(s.x,s.y,"spawn",24,"green");chooseDestination(s);
 });
 $("buyWallCell").addEventListener("click",()=>{
-  if(!wallUnlocked||money<WALL_PRICE)return;
-  money-=WALL_PRICE;updateMoney();const amount=Math.random()<.5?2:3,edge=["left","right","top","bottom"][randomInt(0,3)],center=edge==="left"||edge==="right"?innerHeight/2:innerWidth/2,group={edge,center};wallGroups.push(group);
-  for(let i=0;i<amount;i++){const p=randomPosition(),s=createCell(p.x,p.y,1,0,"wall",WALL_PRICE);s.wallGroup=group;createParticles(s.x,s.y,"spawn",16,"yellow")}
+  const price=cellPrice("wall");if(!wallUnlocked||money<price)return;
+  money-=price;updateMoney();const amount=Math.random()<.5?2:3,edge=["left","right","top","bottom"][randomInt(0,3)],center=edge==="left"||edge==="right"?innerHeight/2:innerWidth/2,group={edge,center};wallGroups.push(group);
+  for(let i=0;i<amount;i++){const p=randomPosition(),s=createCell(p.x,p.y,1,0,"wall",price);s.wallGroup=group;createParticles(s.x,s.y,"spawn",16,"yellow")}
   updateWallGrouping();
 });
 $("buyAmoeba").addEventListener("click",()=>{
-  if(!amoebaUnlocked||money<AMOEBA_PRICE)return;
-  money-=AMOEBA_PRICE;updateMoney();const p=randomPosition(),a=createCell(p.x,p.y,1,0,"amoeba",AMOEBA_PRICE);
+  const price=cellPrice("amoeba");if(!amoebaUnlocked||money<price)return;
+  money-=price;updateMoney();const p=randomPosition(),a=createCell(p.x,p.y,1,0,"amoeba",price);
   createParticles(a.x,a.y,"spawn",35,"green");
 });
 
@@ -785,7 +890,7 @@ function purchasePhage(){
 $("buyPhage").addEventListener("click",purchasePhage);
 function createPhage(x,y,cost){
   const el=document.createElement("img");el.className="phage";el.src="bacteriophage.png";el.draggable=false;
-  const p={kind:"phage",type:"phage",element:el,x,y,visualSize:40,health:12,maxHealth:12,stage:"alive",alive:true,falling:true,fallSpeed:random(65,90),phase:random(0,6),shotTimer:1.25,purchaseCost:cost};
+  const p={kind:"phage",type:"phage",element:el,x,y,visualSize:40,health:12*powerScale()*(1+bacteriaRebirths*.5)*(vaccinated.phage?2:1),maxHealth:12*powerScale()*(1+bacteriaRebirths*.5)*(vaccinated.phage?2:1),stage:"alive",alive:true,falling:true,fallSpeed:random(65,90),phase:random(0,6),shotTimer:1.25,purchaseCost:cost};
   el.style.left=x+"px";el.style.top=y+"px";document.body.appendChild(el);
   el.addEventListener("mouseenter",()=>{p.hovered=true;tooltipCell=p;tipTitle.textContent="BACTERIOPHAGE";tipTier.textContent="MICROBE";tipTime.textContent=p.falling?"FALLING":"FIRING AT VIRUSES";tipHealth.textContent="HEALTH: "+p.health+"/"+p.maxHealth;tipExtra.textContent="";tipStatus.textContent="";tooltip.style.display="block";positionTooltip(lastPointer.x,lastPointer.y)});
   el.addEventListener("mouseleave",()=>{p.hovered=false;hideTooltip(p)});
@@ -857,7 +962,7 @@ function createVirus(x,y,group,type="normal"){
   el.src=type==="mimi"?"mimi virus.png":"virus.png";el.draggable=false;
   const size=type==="mimi"?86:43;el.style.width=size+"px";el.style.height=size+"px";
   el.style.left=x+"px";el.style.top=y+"px";document.body.appendChild(el);
-  const maxHp=type==="mimi"?6:2;
+  const maxHp=(type==="mimi"?6:2)*powerScale();
   const v={element:el,x,y,group,type,hp:maxHp,maxHp,hits:0,alive:true,speed:random(145,185)*(type==="mimi"?1.05:1),phase:random(0,Math.PI*2),idleX:x,idleY:y,hovered:false};
   el.addEventListener("mouseenter",()=>{v.hovered=true;showVirusTooltip(v)});
   el.addEventListener("mouseleave",()=>hideVirusTooltip(v));
@@ -870,7 +975,7 @@ function createVirus(x,y,group,type="normal"){
 }
 function destroyVirus(v){
   if(!v.alive)return;
-  v.alive=false;if(v.hovered)virusTooltip.style.display="none";createParticles(v.x,v.y,"death",12,"green");v.element.remove();
+  v.alive=false;if(v.hovered)virusTooltip.style.display="none";createParticles(v.x,v.y,"death",12,"green");v.element.remove();if(virusMoneyLevel>0){const cash=Math.round(2*Math.pow(2,virusMoneyLevel-1)*powerScale());addMoney(cash);showCashPulse(v.x,v.y,cash)}
   const g=v.group;g.viruses=g.viruses.filter(q=>q!==v);
   if(g.viruses.length===0){
     g.active=false;
@@ -1015,7 +1120,7 @@ function updateAmoebas(dt){
     if(a.feedTimer!==null){
       a.feedTimer=Math.max(0,a.feedTimer-dt);
       if(a.feedTimer<=0){
-        const x=a.x,y=a.y;createParticles(x,y,"death",40,"green");addMoney(randomInt(250,1000));
+        const x=a.x,y=a.y;createParticles(x,y,"death",40,"green");addMoney(Math.round(randomInt(250,1000)*powerScale()));
         a.stage="dead";a.element.remove();
         for(let i=0;i<2;i++){
           const child=createCell(x+(i?1:-1)*a.visualSize*.28,y,Math.max(.58,a.size*.67),1,"amoeba",AMOEBA_PRICE);
@@ -1065,11 +1170,12 @@ function updateCell(s,dt,now){
   if(s.stage==="dead")return;
   if(s.type!=="amoeba")s.rotation+=s.rotationSpeed*dt;
   if(s.stage==="alive"){
-    s.age+=dt;
+    s.age+=dt*(1+(s.cocciSpeedBonus||0)/100);
+    if(s.cocciBuffTimer>0){s.cocciBuffTimer=Math.max(0,s.cocciBuffTimer-dt);if(s.cocciBuffTimer===0){s.cocciMoneyBonus=0;s.cocciSpeedBonus=0}}
     if(s.type==="wall"){/* wall cells are positioned by their wall formation */}
     else if(s.type==="chloroplast"){
       s.passiveTimer-=dt;
-      if(s.passiveTimer<=0){const gain=randomInt(1,5);s.passiveTimer=random(2,20);addMoney(gain);showCashPulse(s.x,s.y,gain);createParticles(s.x,s.y,"spawn",7,"green")}
+      if(s.passiveTimer<=0){const gain=Math.round(randomInt(1,5)*powerScale());s.passiveTimer=random(2,20);addMoney(gain);showCashPulse(s.x,s.y,gain);createParticles(s.x,s.y,"spawn",7,"green")}
     }
     if(cellTouchingWall(s)&&s.type!=="wall")s.age+=dt;
     if(s.type!=="amoeba"&&s.age>=s.reproductionTime){
