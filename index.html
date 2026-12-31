@@ -323,7 +323,7 @@ function updateTooltip(s){
   tipExtra.textContent=s.type==="amoeba"?"":s.type==="muscle"?"SPLIT REWARD: $5-$15":s.type==="chloroplast"?"PASSIVE INCOME: $1-$5":"";
   tipStatus.className="tooltip-status"+(s.type==="blue"?" blue":s.type==="giant"?" giant":"");
   if(s.canPop){
-    tipStatus.textContent=s.type==="blue"?"POPPABLE +$2-$12":s.type==="giant"?"POPPABLE +$10-$40":s.type==="muscle"?"POPPABLE +$5-$45":s.type==="chloroplast"?"POPPABLE +$10":s.type==="amoeba"?"POPPABLE +$10-$40":"POPPABLE +$2-$5";
+    tipStatus.textContent=s.type==="blue"?"POPPABLE +$2-$12":s.type==="giant"?"POPPABLE +$10-$40":s.type==="muscle"?"POPPABLE +$5-$45":s.type==="chloroplast"?"POPPABLE +$10":s.type==="amoeba"?"POPPABLE +$10-$40":s.type==="wall"?"POPPABLE +$10-$30":"POPPABLE +$2-$5";
   }else if(s.infected)tipStatus.textContent="INFECTED";
   else tipStatus.textContent="";
 }
@@ -392,7 +392,7 @@ function createCell(x,y,size=1,generation=0,type="red",purchaseCost=null){
     amplitude:isGiant?random(.025,.055):random(.09,.16),
     scaleX:1,scaleY:1,age:0,baseReproductionTime:baseTime,
     reproductionTime:isMuscle?Math.max(4,baseTime-speedUpgradeLevel):effectiveSplitTime(baseTime),stage:"alive",stageTime:0,
-    hoverScale:1,hovered:false,canPop:generation===1&&type!=="wall",
+    hoverScale:1,hovered:false,canPop:(generation===1&&type!=="wall")||(type==="wall"&&generation===3),
     feedXP:0,feedTimer:null,feedCounts:{virus:0,bacteria:0,t1:0,t2:0,t3:0},feedTarget:null,feedRetarget:0,swallowTimer:0,feedBar:null,feedBarFill:null,feedBarLabel:null,
     maxHealth,health:maxHealth,infected:false,virusGroup:null,bacilli:new Set(),cocciMoneyBonus:0,cocciSpeedBonus:0,passiveTimer:isChloroplast?random(2,20):0,wallGroup:null,
     movementFactor:isGiant?.35:isBlue?1.12:1
@@ -415,7 +415,7 @@ function createCell(x,y,size=1,generation=0,type="red",purchaseCost=null){
   el.addEventListener("mouseleave",()=>{s.hovered=false;if(hoveredCell===s)hoveredCell=null;hideTooltip(s)});
   el.addEventListener("click",()=>{
     if(!s.canPop||s.stage!=="alive")return;
-    const baseReward=s.type==="blue"?randomInt(2,12):s.type==="giant"?randomInt(10,40):s.type==="muscle"?randomInt(5,45):s.type==="chloroplast"?10:randomInt(2,5);
+    const baseReward=s.type==="blue"?randomInt(2,12):s.type==="giant"?randomInt(10,40):s.type==="muscle"?randomInt(5,45):s.type==="chloroplast"?10:s.type==="wall"?randomInt(10,30):s.type==="amoeba"?randomInt(10,40):randomInt(2,5);
     addMoney(baseReward+moneyBoostTotal+(s.cocciMoneyBonus||0));
     createParticles(s.x,s.y,"death",28,s.type==="chloroplast"?"green":s.type==="giant"||s.type==="muscle"||s.type==="wall"?"yellow":s.type==="blue"?"blue":"red");
     hideTooltip(s);s.stage="dead";el.remove();
@@ -548,7 +548,6 @@ function splitCell(s){
   createParticles(x,y,"death",30,type==="chloroplast"?"green":type==="giant"||type==="muscle"||type==="wall"?"yellow":type==="blue"?"blue":"red");
   if(type==="muscle")addMoney(randomInt(5,15)+moneyBoostTotal);
   if(type==="chloroplast")addMoney(10+moneyBoostTotal);
-  if(type==="wall"&&g>=2)addMoney(randomInt(5,30)+moneyBoostTotal);
   // Giant cells sometimes produce a burst of five offspring; otherwise two.
   const childCount=type==="giant"&&Math.random()<.35?5:type==="wall"?(Math.random()<.5?3:2):2;
   const childSize=s.size*.67;
@@ -1074,7 +1073,7 @@ function updateCell(s,dt,now){
     }
     if(cellTouchingWall(s)&&s.type!=="wall")s.age+=dt;
     if(s.type!=="amoeba"&&s.age>=s.reproductionTime){
-      if(s.generation>=2&&s.type!=="wall")startNaturalDeath(s);else startSplitting(s);
+      if(s.generation>=2&&s.type!=="wall"||s.type==="wall"&&s.generation>=3)startNaturalDeath(s);else startSplitting(s);
     }
     if(s.stage==="alive"&&s.type!=="muscle"&&s.type!=="wall"&&s.type!=="amoeba")updateMovement(s,dt);
   }
