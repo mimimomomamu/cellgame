@@ -318,12 +318,12 @@ function updateSpecialUpgradeUI(){
   const cb=$("controllerButton"),rb=$("bacteriaRebirthButton"),fb=$("fullRebirthButton");
   cb.classList.toggle("disabled",(!controllerOwned&&money<500*priceScale()));
   cb.classList.toggle("active",controllerAssignMode);
-  if(money>=500*priceScale())controllerRevealed=true; if(liveBacteriaCount()>=6&&money>=250*priceScale())rebirthRevealed=true; if(money>=18*priceScale())virusMoneyRevealed=true;
+  if(money>=500*priceScale())controllerRevealed=true; if(bacteriaSlots>5&&countBacteriaSlots()>=bacteriaSlots&&money>=250*priceScale())rebirthRevealed=true; if(money>=18*priceScale())virusMoneyRevealed=true;
   $("controllerName").textContent=controllerRevealed||controllerOwned?"CONTROLLER":"???";$("bacteriaRebirthName").textContent=rebirthRevealed||bacteriaRebirths>0?"REBIRTH BACTERIA":"???";$("virusMoneyName").textContent=virusMoneyRevealed||virusMoneyLevel>0?"VIRUS MONEY":"???";
   $("controllerLabel").textContent=controllerOwned?(controllerAssignMode?(controllerSelectedBacterium?"NOW CLICK A CELL":"SELECT A BACTERIUM") :"OWNED — CLICK TO ASSIGN"):(controllerRevealed?"BUY ONCE — $"+Math.ceil(500*priceScale()):"???");
-  const canRebirth=bacteriaRebirths<5&&liveBacteriaCount()>=6&&money>=Math.ceil(250*priceScale());
+  const canRebirth=bacteriaRebirths<5&&bacteriaSlots>5&&countBacteriaSlots()>=bacteriaSlots&&money>=Math.ceil(250*priceScale());
   rb.classList.toggle("disabled",!canRebirth);
-  $("bacteriaRebirthLabel").textContent=bacteriaRebirths>=5?"MAXED — 5/5":(!rebirthRevealed?"???": "6 BACTERIA + $"+Math.ceil(250*priceScale())+" | "+bacteriaRebirths+"/5");
+  $("bacteriaRebirthLabel").textContent=bacteriaRebirths>=5?"MAXED — 5/5":(!rebirthRevealed?"???": "UPGRADE A SLOT + FILL ALL SLOTS + $"+Math.ceil(250*priceScale())+" | "+bacteriaRebirths+"/5");
   const visibleCellTypes=pathChoice==="plant"?["red","blue","giant","wall","chloroplast","poison","rubber"]:pathChoice==="animal"?["red","blue","giant","muscle","wall","amoeba","bone"]:["red","blue","giant","muscle","chloroplast","wall","amoeba"];const cellVax=visibleCellTypes.filter(k=>vaccinated[k]).length;
   fb.classList.toggle("hidden",cellVax<4);
   fb.disabled=!allVaccinated()||money<Math.ceil(1000*priceScale());
@@ -339,7 +339,7 @@ $("controllerButton").addEventListener("click",()=>{
   controllerAssignMode=!controllerAssignMode;if(!controllerAssignMode)resetControllerMode();else updateSpecialUpgradeUI();updateMoney();
 });
 $("bacteriaRebirthButton").addEventListener("click",()=>{
-  const cost=Math.ceil(250*priceScale());if(bacteriaRebirths>=5||liveBacteriaCount()<6||money<cost)return;
+  const cost=Math.ceil(250*priceScale());if(bacteriaRebirths>=5||bacteriaSlots<=5||countBacteriaSlots()<bacteriaSlots||money<cost)return;
   money-=cost;bacteriaRebirths++;
   for(const b of [...bacteria])if(b.alive)killBacterium(b);
   const phageBoost=1.5;for(const p of phages)if(p.alive){p.maxHealth*=phageBoost;p.health*=phageBoost;}
@@ -361,7 +361,7 @@ $("fullRebirthButton").addEventListener("click",()=>{
   setTimeout(()=>{createScreenBurst("blue",260,"spawn")},180);
   if(!pathChosen){const overlay=$("pathChoice");overlay.style.display="flex";}
 });
-function chooseEvolutionPath(path){if(pathChosen)return;pathChoice=path;pathChosen=true;$ ("pathChoice").style.display="none";if(path==="animal"){chloroplastUnlocked=false;}else{muscleUnlocked=false;amoebaUnlocked=false;}updateMoney();const cx=innerWidth/2,cy=innerHeight/2;createParticles(cx,cy,"spawn",100,path==="animal"?"yellow":"green");}
+function chooseEvolutionPath(path){if(pathChosen)return;pathChoice=path;pathChosen=true;$ ("pathChoice").style.display="none";if(path==="animal"){chloroplastUnlocked=false;}else{muscleUnlocked=false;amoebaUnlocked=false;}updateMoney();createScreenBurst(path==="animal"?"yellow":"green",700,"spawn");createScreenBurst("yellow",300,"death");createScreenBurst(path==="animal"?"blue":"green",260,"spawn");setTimeout(()=>createScreenBurst("blue",260,"spawn"),180);}
 $("animalPath").addEventListener("click",()=>chooseEvolutionPath("animal"));$("plantPath").addEventListener("click",()=>chooseEvolutionPath("plant"));
 $("virusMoneyUpgrade").addEventListener("click",()=>{
   if(virusMoneyLevel>=5)return;const cost=Math.ceil([18,28,42,58,82][virusMoneyLevel]*priceScale());if(money<cost)return;
@@ -471,10 +471,10 @@ function createParticles(x,y,kind,count,color="red"){
     const px=x+random(-5,5),py=y+random(-5,5);
     el.style.left=px+"px";el.style.top=py+"px";
     document.body.appendChild(el);
-    const angle=random(0,Math.PI*2),speed=spawn?random(42,92):random(55,112);
+    const angle=random(0,Math.PI*2),speed=spawn?random(52,108):random(66,132);
     particles.push({element:el,x:px,y:py,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
       rotation:random(0,360),rotationSpeed:random(-300,300),life:0,
-      duration:spawn?random(.42,.78):random(.45,.82),gravity:spawn?3:6});
+      duration:spawn?random(.46,.84):random(.49,.88),gravity:spawn?3:6});
   }
 }
 
@@ -801,16 +801,16 @@ function updateBacteria(dt,now){
   for(const b of bacteria){if(!b.alive)continue;
     b.phase+=dt;b.pulse=1+Math.sin(b.phase*3.72)*.108;
     if(b.type==="coli"){
-      b.waitTimer=(b.waitTimer??random(2,8))-dt;
-      if(!b.targetCell||b.targetCell.stage!=="alive"||b.targetCell.generation!==1){b.targetCell=null;if(b.waitTimer<=0){const targets=livingCells().filter(c=>c.generation===1&&c.type!=="wall"&&c.type!=="poison"&&c.type!=="rubber"&&c.type!=="bone"&&c.type!=="chain");if(targets.length)b.targetCell=targets[randomInt(0,targets.length-1)];else b.waitTimer=random(2,7);}}
+      b.waitTimer=(b.waitTimer??0)-dt;
+      if(!b.targetCell||b.targetCell.stage!=="alive"||b.targetCell.generation!==1){b.targetCell=null;const targets=livingCells().filter(c=>c.generation===1&&c.type!=="wall"&&c.type!=="poison"&&c.type!=="rubber"&&c.type!=="bone"&&c.type!=="chain");if(targets.length){b.targetCell=targets.sort((a,z)=>Math.hypot(a.x-b.x,a.y-b.y)-Math.hypot(z.x-b.x,z.y-b.y))[0];b.waitTimer=0;}else b.waitTimer=random(.5,1.5);}
       let tx,ty,speed=65*1.2;
-      if(b.targetCell){const c=b.targetCell;tx=c.x;ty=c.y;speed=105*1.2;
+      if(b.targetCell){const c=b.targetCell;tx=c.x;ty=c.y;speed=175*1.2;
         if(Math.hypot(b.x-c.x,b.y-c.y)<c.visualSize*.42){const reward=randomInt(4,12);addMoney(Math.round(reward*powerScale()));showCashPulse(c.x,c.y,reward);createParticles(c.x,c.y,"death",10,"yellow");c.stage="dead";c.element.remove();b.targetCell=null;b.waitTimer=random(3,8);b.vx*=.25;b.vy*=.25;}
       }else{
         // Exact same idle waypoint wandering used by Bacilli when unassigned.
         b.idleElapsed+=dt;
         if(Math.hypot(b.idleTargetX-b.x,b.idleTargetY-b.y)<12||b.idleElapsed>b.idleDuration){b.idleElapsed=0;b.idleDuration=random(3,6);b.idleTargetX=clamp(b.x+random(-170,170),35,innerWidth-35);b.idleTargetY=clamp(b.y+random(-130,130),35,innerHeight-35);}
-        tx=b.idleTargetX;ty=b.idleTargetY;speed=35*1.2;
+        tx=b.idleTargetX;ty=b.idleTargetY;speed=45*1.2;
       }
       const dx=tx-b.x,dy=ty-b.y;moveBacterium(b,tx,ty,dt,speed);
       // Coli's sprite faces left in its source image.
@@ -862,7 +862,7 @@ function updateBacteria(dt,now){
           b.idleTargetX=clamp(b.x+random(-170,170),35,innerWidth-35);
           b.idleTargetY=clamp(b.y+random(-130,130),35,innerHeight-35);
         }
-        tx=b.idleTargetX;ty=b.idleTargetY;speed=35*1.2;
+        tx=b.idleTargetX;ty=b.idleTargetY;speed=45*1.2;
       }
       const dx=tx-b.x,dy=ty-b.y;
       moveBacterium(b,tx,ty,dt,speed);
@@ -1164,8 +1164,8 @@ function updateVirusSpawner(dt){
     virusSpawnTimer-=15;
     const count=cells.filter(c=>c.stage!=="dead").length;
     // Much gentler with only 1-3 cells; pressure rises as the colony grows.
-    const boost=fullRebirthCount>0?.015:0;const groupChance=Math.min(.24,(count<=3?.006:count<=7?.018:count<=10?.035:count<=20?.075:.12)+boost);
-    const mimiChance=Math.min(.06,(count<=3?.001:count<=7?.002:count<=10?.004:count<=20?.009:.018)+(fullRebirthCount>0?.003:0));
+    const boost=fullRebirthCount*.025;const groupChance=Math.min(.32,(count<=3?.009:count<=7?.024:count<=10?.045:count<=20?.095:.15)+boost);
+    const mimiChance=Math.min(.085,(count<=3?.0015:count<=7?.003:count<=10?.006:count<=20?.014:.025)+(fullRebirthCount*.006));
     const roll=Math.random();
     if(roll<mimiChance)spawnMimiVirus();
     else if(roll<mimiChance+groupChance)spawnVirusGroup();
