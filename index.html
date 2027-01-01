@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cell incremental</title>
+<title>Cell Colony</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
 *{margin:0;padding:0;box-sizing:border-box}
@@ -259,13 +259,13 @@ function updateMoney(){
   const pathActive=fullRebirthCount>0&&pathChosen;
   if(pathActive){$("buyChloroplast").style.display=pathChoice==="animal"?"none":"";$("buyMuscleCell").style.display=pathChoice==="plant"?"none":"";$("buyAmoeba").style.display=pathChoice==="plant"?"none":"";}
   const plantActive=pathActive&&pathChoice==="plant",animalActive=pathActive&&pathChoice==="animal";
-  for(const [id,type,unlocked,label] of [["buyPoisonCell","poison",poisonUnlocked&&plantActive,"POISON CELL"],["buyRubberCell","rubber",rubberUnlocked&&plantActive,"RUBBER CELL"],["buyBoneCell","bone",boneUnlocked&&animalActive,"BONE CELL"]]){const el=$(id);el.classList.toggle("disabled",!unlocked||money<cellPrice(type));el.querySelector(".shop-price").textContent=cellPrice(type)+"$";$(type+"Name").textContent=unlocked?label:"???";}
+  for(const [id,type,unlocked,label,belongs] of [["buyPoisonCell","poison",poisonUnlocked&&plantActive,"POISON CELL","plant"],["buyRubberCell","rubber",rubberUnlocked&&plantActive,"RUBBER CELL","plant"],["buyBoneCell","bone",boneUnlocked&&animalActive,"BONE CELL","animal"]]){const el=$(id);el.style.display=pathActive&&pathChoice===belongs?"":"none";el.classList.toggle("disabled",!unlocked||money<cellPrice(type));el.querySelector(".shop-price").textContent=cellPrice(type)+"$";$(type+"Name").textContent=unlocked?label:"???";}
   cocciUnlocked=cocciUnlocked||money>=12*priceScale();bacilliUnlocked=bacilliUnlocked||money>=20*priceScale();phageUnlocked=phageUnlocked||money>=PHAGE_UNLOCK*priceScale();
   const used=countBacteriaSlots(),full=used>=bacteriaSlots;
   $("buyCocci").classList.toggle("disabled",!cocciUnlocked||money<cocciCost()||full);
   $("buyBacilli").classList.toggle("disabled",!bacilliUnlocked||money<bacilliCost()||full);
   $("buyPhage").classList.toggle("disabled",!phageUnlocked||money<phageCost()||full);
-  $("buyColi").classList.toggle("disabled",!coliUnlocked||money<coliCost()||full);$("coliName").textContent=coliUnlocked?"COLI":"???";$("coliPrice").textContent=coliCost()+"$";
+  $("buyColi").style.display=animalActive?"":"none";$("buyColi").classList.toggle("disabled",!coliUnlocked||money<coliCost()||full);$("coliName").textContent=coliUnlocked?"COLI":"???";$("coliPrice").textContent=coliCost()+"$";
   $("phageName").textContent=phageUnlocked?"BACTERIOPHAGE":"???";
   $("phagePrice").textContent=phageCost()+"$";
   $("cocciName").textContent=cocciUnlocked?"COCCI":"???";
@@ -339,7 +339,7 @@ $("bacteriaRebirthButton").addEventListener("click",()=>{
   for(const b of [...bacteria])if(b.alive)killBacterium(b);
   const phageBoost=1.5;for(const p of phages)if(p.alive){p.maxHealth*=phageBoost;p.health*=phageBoost;}
   for(const c of cells)if(c.stage==="alive"&&c.bacilli)c.bacilli.clear();
-  createParticles(innerWidth/2,innerHeight/2,"spawn",90,"blue");createParticles(innerWidth/2,innerHeight/2,"death",45,"blue");
+  createScreenBurst("blue",520,"spawn");createScreenBurst("blue",180,"death");
   updateMoney();
 });
 $("fullRebirthButton").addEventListener("click",()=>{
@@ -352,8 +352,8 @@ $("fullRebirthButton").addEventListener("click",()=>{
   for(const k of Object.keys(vaccinated))vaccinated[k]=false;
   blueUnlocked=false;giantUnlocked=false;muscleUnlocked=false;chloroplastUnlocked=false;wallUnlocked=false;amoebaUnlocked=false;cocciUnlocked=false;bacilliUnlocked=false;phageUnlocked=false;poisonUnlocked=false;rubberUnlocked=false;boneUnlocked=false;coliUnlocked=false;
   updateMoney();
-  const cx=innerWidth/2,cy=innerHeight/2;createParticles(cx,cy,"spawn",150,"purple");createParticles(cx,cy,"death",100,"yellow");createParticles(cx,cy,"spawn",90,"green");
-  setTimeout(()=>{createParticles(cx,cy,"spawn",80,"blue")},180);
+  createScreenBurst("purple",700,"spawn");createScreenBurst("yellow",300,"death");createScreenBurst("green",260,"spawn");
+  setTimeout(()=>{createScreenBurst("blue",260,"spawn")},180);
   if(!pathChosen){const overlay=$("pathChoice");overlay.style.display="flex";}
 });
 function chooseEvolutionPath(path){if(pathChosen)return;pathChoice=path;pathChosen=true;$ ("pathChoice").style.display="none";if(path==="animal"){chloroplastUnlocked=false;}else{muscleUnlocked=false;amoebaUnlocked=false;}updateMoney();const cx=innerWidth/2,cy=innerHeight/2;createParticles(cx,cy,"spawn",100,path==="animal"?"yellow":"green");}
@@ -473,6 +473,11 @@ function createParticles(x,y,kind,count,color="red"){
   }
 }
 
+function createScreenBurst(color,count=520,kind="spawn"){
+  // Distribute particles across the entire play area, then let them scatter outward.
+  for(let i=0;i<count;i++)createParticles(random(0,innerWidth),random(0,innerHeight),kind,1,color);
+}
+
 function countLivingBlue(){return cells.filter(s=>s.type==="blue"&&s.stage==="alive").length}
 function effectiveSplitTime(base){
   return Math.max(4,(base-speedUpgradeLevel)/powerScale());
@@ -481,10 +486,10 @@ function effectiveSplitTime(base){
 function createCell(x,y,size=1,generation=0,type="red",purchaseCost=null){
   const el=document.createElement("img");
   el.className="cell "+(type==="giant"?"giant":type==="amoeba"?"amoeba":"normal");
-  el.src=type==="blue"?"blue cell.png":type==="giant"?"giant.png":type==="muscle"?"muscle cell.png":type==="chloroplast"?"chloroplast.png":type==="wall"?"wall cell.png":type==="amoeba"?"amoeba.png":"red cell.png";
+  el.src=type==="blue"?"blue cell.png":type==="giant"?"giant.png":type==="muscle"?"muscle cell.png":type==="chloroplast"?"chloroplast.png":type==="wall"?"wall cell.png":type==="amoeba"?"amoeba.png":type==="poison"?"poison cell.png":type==="rubber"?"rubber cell.png":type==="bone"?"bone cell.png":"red cell.png";
   el.draggable=false;
   const isBlue=type==="blue",isGiant=type==="giant",isMuscle=type==="muscle",isChloroplast=type==="chloroplast",isWall=type==="wall",isAmoeba=type==="amoeba",isPoison=type==="poison",isRubber=type==="rubber",isBone=type==="bone";
-  if(isPoison){el.src="red cell.png";el.style.filter="hue-rotate(95deg) saturate(1.5)";}if(isRubber){el.src="red cell.png";el.style.filter="hue-rotate(185deg) saturate(.8)";}if(isBone){el.src="wall cell.png";el.style.filter="grayscale(1) brightness(1.5)";}
+
   const baseTime=generation>=2?random(5,9):
     isMuscle?300:isChloroplast?420:isPoison?random(60,90):isRubber?random(45,70):isBone?random(65,90):isAmoeba?120:
     isGiant?random(90,135):
@@ -500,9 +505,9 @@ function createCell(x,y,size=1,generation=0,type="red",purchaseCost=null){
     amplitude:isGiant?random(.025,.055):random(.09,.16),
     scaleX:1,scaleY:1,age:0,baseReproductionTime:baseTime,
     reproductionTime:isMuscle?Math.max(4,baseTime-speedUpgradeLevel):effectiveSplitTime(baseTime),stage:"alive",stageTime:0,
-    hoverScale:1,hovered:false,canPop:(generation===1&&type!=="wall")||(type==="wall"&&generation===3)||(type==="poison"&&generation===0)||(type==="rubber"&&generation===0)||(type==="bone"&&generation===0),
+    hoverScale:1,hovered:false,canPop:(generation===1&&type!=="wall")||(type==="wall"&&generation===3),
     feedXP:0,feedTimer:null,feedCounts:{virus:0,bacteria:0,t1:0,t2:0,t3:0},feedTarget:null,feedRetarget:0,swallowTimer:0,feedBar:null,feedBarFill:null,feedBarLabel:null,
-    maxHealth,health:maxHealth,infected:false,virusGroup:null,bacilli:new Set(),cocciMoneyBonus:0,cocciSpeedBonus:0,passiveTimer:isChloroplast?random(2,12):0,wallGroup:null,bounceX:random(100,innerWidth-100),bounceY:random(100,innerHeight-100),bounceVX:random(45,85)*(Math.random()<.5?-1:1),bounceVY:random(45,85)*(Math.random()<.5?-1:1),boneTarget:null,boneAngle:random(0,Math.PI*2),
+    maxHealth,health:maxHealth,infected:false,virusGroup:null,bacilli:new Set(),cocciMoneyBonus:0,cocciSpeedBonus:0,passiveTimer:isChloroplast?random(2,12):0,wallGroup:null,bounceX:random(100,innerWidth-100),bounceY:random(100,innerHeight-100),bounceVX:random(45,85)*(Math.random()<.5?-1:1),bounceVY:random(45,85)*(Math.random()<.5?-1:1),boneTarget:null,boneAngle:random(0,Math.PI*2),wanderTimer:0,wanderX:x+random(-150,150),wanderY:y+random(-150,150),orbitRadius:random(75,125),orbitSpeed:random(.35,.85)*(Math.random()<.5?-1:1),
     movementFactor:isGiant?.35:isBlue?1.12:1
   };
   el.style.width=visualSize+"px";el.style.height=visualSize+"px";
@@ -688,7 +693,7 @@ function naturalDeath(s){createParticles(s.x,s.y,"death",25,s.type==="chloroplas
 function livingCells(){return cells.filter(c=>c.stage==="alive")}
 function makeBacterium(type,x,y,group=null){
   const el=document.createElement("img");el.className="bacterium "+type;
-  el.src=type==="cocci"?"cocci.png":type==="bacilli"?"bacilli.png":"cocci.png";el.draggable=false;
+  el.src=type==="cocci"?"cocci.png":type==="bacilli"?"bacilli.png":"coli.png";el.draggable=false;
   const b={type,element:el,x,y,startX:x,startY:y,targetX:x,targetY:y,elapsed:0,
     duration:type==="cocci"?random(7,11):random(5,9),wait:random(0,1),
     angle:random(0,Math.PI*2),orbitSpeed:random(.35,1.05)*(Math.random()<.5?-1:1),phase:random(0,6),rotation:type==="bacilli"?0:random(0,360),rotationTarget:0,
@@ -1211,18 +1216,31 @@ function updateCell(s,dt,now){
     if(s.cocciBuffTimer>0){s.cocciBuffTimer=Math.max(0,s.cocciBuffTimer-dt);if(s.cocciBuffTimer===0){s.cocciMoneyBonus=0;s.cocciSpeedBonus=0}}
     if(s.type==="wall"){/* wall cells are positioned by their wall formation */}
     if(s.type==="rubber"){
+      const r=Math.max(24,s.visualSize*.5),maxX=Math.max(r,innerWidth-r),maxY=Math.max(r,innerHeight-r);
       s.x+=s.bounceVX*dt;s.y+=s.bounceVY*dt;
-      if(s.x<55||s.x>innerWidth-55){s.bounceVX*=-1;const corner=s.y<65||s.y>innerHeight-65;const gain=corner?randomInt(10,150):randomInt(2,8);addMoney(Math.round(gain*powerScale()));showCashPulse(s.x,s.y,gain);}
-      if(s.y<55||s.y>innerHeight-55){s.bounceVY*=-1;const corner=s.x<65||s.x>innerWidth-65;const gain=corner?randomInt(10,150):randomInt(2,8);addMoney(Math.round(gain*powerScale()));showCashPulse(s.x,s.y,gain);}
-      s.x=clamp(s.x,45,innerWidth-45);s.y=clamp(s.y,45,innerHeight-45);
+      let bouncedX=false,bouncedY=false;
+      if(s.x<=r){s.x=r+1;s.bounceVX=Math.abs(s.bounceVX);bouncedX=true}else if(s.x>=maxX){s.x=maxX-1;s.bounceVX=-Math.abs(s.bounceVX);bouncedX=true}
+      if(s.y<=r){s.y=r+1;s.bounceVY=Math.abs(s.bounceVY);bouncedY=true}else if(s.y>=maxY){s.y=maxY-1;s.bounceVY=-Math.abs(s.bounceVY);bouncedY=true}
+      if(bouncedX||bouncedY){const corner=bouncedX&&bouncedY;const gain=corner?randomInt(10,150):randomInt(2,8);addMoney(Math.round(gain*powerScale()));showCashPulse(s.x,s.y,gain);}
     }
-    if(s.type==="poison"){
-      if(!s.poisonTarget||s.poisonTarget.stage!=="alive")s.poisonTarget=livingCells().filter(c=>c!==s&&c.type!=="poison").sort((a,b)=>Math.hypot(a.x-s.x,a.y-s.y)-Math.hypot(b.x-s.x,b.y-s.y))[0]||null;
-      if(s.poisonTarget){const a=Math.atan2(s.y-s.poisonTarget.y,s.x-s.poisonTarget.x),tx=s.poisonTarget.x+Math.cos(a)*95,ty=s.poisonTarget.y+Math.sin(a)*95;const d=Math.hypot(tx-s.x,ty-s.y)||1,step=Math.min(d,75*dt);s.x+=(tx-s.x)/d*step;s.y+=(ty-s.y)/d*step;}
-    }
-    if(s.type==="bone"){
-      if(!s.boneTarget||s.boneTarget.stage!=="alive"||cells.filter(q=>q.type==="bone"&&q.stage==="alive"&&q.boneTarget===s.boneTarget).length>4)s.boneTarget=livingCells().filter(c=>c!==s&&c.type!=="bone"&&cells.filter(q=>q.type==="bone"&&q.stage==="alive"&&q.boneTarget===c).length<4).sort(()=>Math.random()-.5)[0]||null;
-      if(s.boneTarget){s.boneAngle+=dt*.7;s.x=s.boneTarget.x+Math.cos(s.boneAngle)*90;s.y=s.boneTarget.y+Math.sin(s.boneAngle)*58;}
+    if(s.type==="poison"||s.type==="bone"){
+      const isBone=s.type==="bone",targetKey=isBone?"boneTarget":"poisonTarget";
+      let target=s[targetKey];
+      if(!target||target.stage!=="alive"||(isBone&&cells.filter(q=>q.type==="bone"&&q.stage==="alive"&&q.boneTarget===target).length>4)){
+        const candidates=livingCells().filter(c=>c!==s&&c.type!==s.type&&(!isBone||cells.filter(q=>q.type==="bone"&&q.stage==="alive"&&q.boneTarget===c).length<4));
+        target=candidates.length?candidates[randomInt(0,candidates.length-1)]:null;s[targetKey]=target;
+        if(target)s.boneAngle=random(0,Math.PI*2);
+      }
+      if(target){
+        s.boneAngle+=s.orbitSpeed*dt;
+        const radius=s.orbitRadius,tx=target.x+Math.cos(s.boneAngle)*radius,ty=target.y+Math.sin(s.boneAngle)*radius*.68;
+        const d=Math.hypot(tx-s.x,ty-s.y)||1,step=Math.min(d,(isBone?105:82)*dt);s.x+=(tx-s.x)/d*step;s.y+=(ty-s.y)/d*step;
+      }else{
+        s.wanderTimer-=dt;
+        if(s.wanderTimer<=0||Math.hypot(s.wanderX-s.x,s.wanderY-s.y)<12){s.wanderTimer=random(2,5);s.wanderX=random(65,Math.max(65,innerWidth-65));s.wanderY=random(65,Math.max(65,innerHeight-65));}
+        const d=Math.hypot(s.wanderX-s.x,s.wanderY-s.y)||1,step=Math.min(d,(isBone?85:70)*dt);s.x+=(s.wanderX-s.x)/d*step;s.y+=(s.wanderY-s.y)/d*step;
+      }
+      clampCellPosition(s);
     }
     else if(s.type==="chloroplast"){
       s.passiveTimer-=dt;
