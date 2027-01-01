@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cell Colony</title>
+<title>Cell Colgdfgy</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
 *{margin:0;padding:0;box-sizing:border-box}
@@ -474,7 +474,7 @@ function createParticles(x,y,kind,count,color="red"){
     const angle=random(0,Math.PI*2),speed=spawn?random(52,108):random(66,132);
     particles.push({element:el,x:px,y:py,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
       rotation:random(0,360),rotationSpeed:random(-300,300),life:0,
-      duration:spawn?random(.100,.150):random(.30,.70),gravity:spawn?3:6});
+      duration:spawn?random(.55,.93):random(.58,.97),gravity:spawn?3:6});
   }
 }
 
