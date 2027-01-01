@@ -749,9 +749,23 @@ function chooseCocciBuff(b){
   createParticles(c.x,c.y,"spawn",8,"yellow");
 }
 function moveBacterium(b,tx,ty,dt,speed){
-  const dx=tx-b.x,dy=ty-b.y,d=Math.hypot(dx,dy)||1,step=Math.min(d,speed*dt);
-  b.x+=dx/d*step;b.y+=dy/d*step;
+  // Accelerated steering gives bacteria the same smooth, gliding movement as
+  // the colony instead of instantly changing direction toward each waypoint.
+  const dx=tx-b.x,dy=ty-b.y,d=Math.hypot(dx,dy)||1;
+  const desiredX=dx/d*Math.min(speed,d*2.2),desiredY=dy/d*Math.min(speed,d*2.2);
+  b.vx??=0;b.vy??=0;
+  const blend=1-Math.exp(-4.2*dt);
+  b.vx+=(desiredX-b.vx)*blend;b.vy+=(desiredY-b.vy)*blend;
+  b.x+=b.vx*dt;b.y+=b.vy*dt;
   b.element.style.left=b.x+"px";b.element.style.top=b.y+"px";
+}
+function moveCellSmooth(s,tx,ty,dt,speed){
+  const dx=tx-s.x,dy=ty-s.y,d=Math.hypot(dx,dy)||1;
+  const desiredX=dx/d*Math.min(speed,d*2.1),desiredY=dy/d*Math.min(speed,d*2.1);
+  s.moveVX??=0;s.moveVY??=0;
+  const blend=1-Math.exp(-3.8*dt);
+  s.moveVX+=(desiredX-s.moveVX)*blend;s.moveVY+=(desiredY-s.moveVY)*blend;
+  s.x+=s.moveVX*dt;s.y+=s.moveVY*dt;
 }
 function updateBacteria(dt,now){
   for(const b of bacteria){if(!b.alive)continue;
@@ -759,7 +773,19 @@ function updateBacteria(dt,now){
     if(b.type==="coli"){
       b.waitTimer=(b.waitTimer??random(2,8))-dt;
       if(!b.targetCell||b.targetCell.stage!=="alive"||b.targetCell.generation!==1){b.targetCell=null;if(b.waitTimer<=0){const targets=livingCells().filter(c=>c.generation===1&&c.type!=="wall"&&c.type!=="poison"&&c.type!=="rubber"&&c.type!=="bone");if(targets.length)b.targetCell=targets[randomInt(0,targets.length-1)];else b.waitTimer=random(2,7);}}
-      if(b.targetCell){const c=b.targetCell;moveBacterium(b,c.x,c.y,dt,115);if(Math.hypot(b.x-c.x,b.y-c.y)<c.visualSize*.42){const reward=randomInt(4,12);addMoney(Math.round(reward*powerScale()));showCashPulse(c.x,c.y,reward);createParticles(c.x,c.y,"death",18,"yellow");c.stage="dead";c.element.remove();b.targetCell=null;b.waitTimer=random(3,8);}}
+      if(b.targetCell){
+        const c=b.targetCell;moveBacterium(b,c.x,c.y,dt,105*1.2);
+        if(Math.hypot(b.x-c.x,b.y-c.y)<c.visualSize*.42){const reward=randomInt(4,12);addMoney(Math.round(reward*powerScale()));showCashPulse(c.x,c.y,reward);createParticles(c.x,c.y,"death",18,"yellow");c.stage="dead";c.element.remove();b.targetCell=null;b.waitTimer=random(3,8);b.vx*=.25;b.vy*=.25;}
+      }else{
+        // No Tier 2 target: wander between relaxed, random destinations.
+        b.idleElapsed+=dt;
+        if(Math.hypot(b.idleTargetX-b.x,b.idleTargetY-b.y)<16||b.idleElapsed>b.idleDuration){
+          b.idleElapsed=0;b.idleDuration=random(3.5,7);
+          b.idleTargetX=clamp(b.x+random(-190,190),45,innerWidth-45);
+          b.idleTargetY=clamp(b.y+random(-145,145),45,innerHeight-45);
+        }
+        moveBacterium(b,b.idleTargetX,b.idleTargetY,dt,52*1.2);
+      }
       b.element.style.transform=`translate(-50%,-50%) rotate(${Math.sin(b.phase)*2}deg) scale(${b.pulse})`;
     }else if(b.type==="cocci"){
       const leader=b.group.find(q=>q.alive);
@@ -1234,11 +1260,11 @@ function updateCell(s,dt,now){
       if(target){
         s.boneAngle+=s.orbitSpeed*dt;
         const radius=s.orbitRadius,tx=target.x+Math.cos(s.boneAngle)*radius,ty=target.y+Math.sin(s.boneAngle)*radius*.68;
-        const d=Math.hypot(tx-s.x,ty-s.y)||1,step=Math.min(d,(isBone?105:82)*dt);s.x+=(tx-s.x)/d*step;s.y+=(ty-s.y)/d*step;
+        moveCellSmooth(s,tx,ty,dt,isBone?105:82);
       }else{
         s.wanderTimer-=dt;
-        if(s.wanderTimer<=0||Math.hypot(s.wanderX-s.x,s.wanderY-s.y)<12){s.wanderTimer=random(2,5);s.wanderX=random(65,Math.max(65,innerWidth-65));s.wanderY=random(65,Math.max(65,innerHeight-65));}
-        const d=Math.hypot(s.wanderX-s.x,s.wanderY-s.y)||1,step=Math.min(d,(isBone?85:70)*dt);s.x+=(s.wanderX-s.x)/d*step;s.y+=(s.wanderY-s.y)/d*step;
+        if(s.wanderTimer<=0||Math.hypot(s.wanderX-s.x,s.wanderY-s.y)<18){s.wanderTimer=random(3,7);s.wanderX=random(65,Math.max(65,innerWidth-65));s.wanderY=random(65,Math.max(65,innerHeight-65));}
+        moveCellSmooth(s,s.wanderX,s.wanderY,dt,isBone?85:70);
       }
       clampCellPosition(s);
     }
