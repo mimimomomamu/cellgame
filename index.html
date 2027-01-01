@@ -474,7 +474,7 @@ function createParticles(x,y,kind,count,color="red"){
     const angle=random(0,Math.PI*2),speed=spawn?random(52,108):random(66,132);
     particles.push({element:el,x:px,y:py,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
       rotation:random(0,360),rotationSpeed:random(-300,300),life:0,
-      duration:spawn?random(.46,.84):random(.49,.88),gravity:spawn?3:6});
+      duration:spawn?random(.62,.100):random(.49,.88),gravity:spawn?3:6});
   }
 }
 
