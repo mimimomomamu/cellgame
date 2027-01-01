@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cell Incremental</title>
+<title>Cell Colony</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
 *{margin:0;padding:0;box-sizing:border-box}
@@ -474,7 +474,7 @@ function createParticles(x,y,kind,count,color="red"){
     const angle=random(0,Math.PI*2),speed=spawn?random(52,108):random(66,132);
     particles.push({element:el,x:px,y:py,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
       rotation:random(0,360),rotationSpeed:random(-300,300),life:0,
-      duration:spawn?random(.65,.103):random(.68,.107),gravity:spawn?3:6});
+      duration:spawn?random(.52,.90):random(.55,.94),gravity:spawn?3:6});
   }
 }
 
@@ -533,7 +533,7 @@ function createCell(x,y,size=1,generation=0,type="red",purchaseCost=null){
     amplitude:isGiant?random(.025,.055):random(.09,.16),
     scaleX:1,scaleY:1,age:0,baseReproductionTime:baseTime,
     reproductionTime:isChain?120:isMuscle?Math.max(4,baseTime-speedUpgradeLevel):effectiveSplitTime(baseTime),stage:"alive",stageTime:0,
-    hoverScale:1,hovered:false,canPop:(generation===1&&type!=="wall")||(type==="wall"&&generation===3),
+    hoverScale:1,hovered:false,canPop:(generation===1&&type!=="wall")||(type==="wall"&&generation>=2),
     feedXP:0,feedTimer:null,feedCounts:{virus:0,bacteria:0,t1:0,t2:0,t3:0},feedTarget:null,feedRetarget:0,swallowTimer:0,feedBar:null,feedBarFill:null,feedBarLabel:null,
     maxHealth,health:maxHealth,infected:false,virusGroup:null,bacilli:new Set(),cocciMoneyBonus:0,cocciSpeedBonus:0,passiveTimer:isChloroplast?random(2,12):0,wallGroup:null,bounceX:random(100,innerWidth-100),bounceY:random(100,innerHeight-100),bounceVX:random(45,85)*(Math.random()<.5?-1:1),bounceVY:random(45,85)*(Math.random()<.5?-1:1),boneTarget:null,boneAngle:random(0,Math.PI*2),chainGroup:null,chainDeathTimer:0,wanderTimer:0,wanderX:x+random(-150,150),wanderY:y+random(-150,150),orbitRadius:random(75,125),orbitSpeed:random(.35,.85)*(Math.random()<.5?-1:1),
     movementFactor:isGiant?.35:isBlue?1.12:1
@@ -1305,7 +1305,7 @@ function updateCell(s,dt,now){
     }
     if(cellTouchingWall(s)&&s.type!=="wall")s.age+=dt;
     if(s.type!=="amoeba"&&s.age>=s.reproductionTime){
-      if(s.type==="wall"&&s.generation===2){if(vaccinated.wall)startSplitting(s);else startNaturalDeath(s);}else if(s.generation>=2&&s.type!=="wall")startNaturalDeath(s);else startSplitting(s);
+      if(s.type==="wall"&&s.generation>=2)startNaturalDeath(s);else if(s.generation>=2&&s.type!=="wall")startNaturalDeath(s);else startSplitting(s);
     }
     if(s.stage==="alive"&&!["muscle","wall","amoeba","rubber","bone","poison"].includes(s.type))updateMovement(s,dt);
   }
